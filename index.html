@@ -22,241 +22,166 @@
   }
   *{box-sizing:border-box}
   body{
-    margin:0; padding:24px 16px 48px;
+    margin:0; padding:20px 16px 40px;
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
     background:var(--bg); color:var(--fg); line-height:1.6;
   }
-  .wrap{max-width:520px;margin:0 auto}
-  h1{font-size:19px;margin:0 0 4px;font-weight:650}
-  .sub{font-size:13px;color:var(--muted);margin:0 0 20px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
-  .row{margin-bottom:14px}
-  .row:last-child{margin-bottom:0}
-  .two{display:flex;gap:10px}
-  .two .row{flex:1}
-  label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
-  input{
-    width:100%;padding:10px 12px;font-size:17px;font-variant-numeric:tabular-nums;
-    border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);
-  }
-  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
-  .formula{
-    font-size:12px;color:var(--muted);background:var(--accent-soft);
-    border-radius:9px;padding:10px 12px;margin-bottom:16px;line-height:1.8;
-  }
-  .out{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px;text-align:center;margin-bottom:14px}
-  .lbl{font-size:12px;color:var(--muted);letter-spacing:.04em}
-  .clock{font-size:44px;font-weight:650;font-variant-numeric:tabular-nums;margin:2px 0 0;letter-spacing:-.02em;line-height:1.15}
-  .clock.neg{color:var(--accent)}
-  .real{font-size:16px;color:var(--accent);font-weight:600;margin-top:2px}
-  .rest{background:var(--ok-soft);border-color:transparent}
-  .rest .clock{color:var(--ok)}
-  .rest .clock.over{color:var(--accent)}
-  .qty{background:var(--accent-soft);border-color:transparent}
-  .qty .clock{color:var(--accent)}
-  .qty .clock .u{font-size:18px;font-weight:400;color:var(--muted);margin-left:4px}
-  .note{font-size:12.5px;color:var(--muted);margin-top:4px}
-  .alt{font-size:13px;color:var(--muted);margin-top:6px;padding-top:12px;border-top:1px solid var(--line);text-align:left}
-  .alt div{display:flex;justify-content:space-between;padding:2px 0}
-  .alt b{font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
-  .steps{font-size:11.5px;color:var(--muted);margin-top:10px;word-break:break-all;text-align:left}
+  .wrap{max-width:1120px;margin:0 auto}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  h1{font-size:19px;margin:0;font-weight:650}
   button{
-    width:100%;margin-top:0;padding:11px;font-size:14px;border-radius:9px;
+    padding:8px 16px;font-size:14px;border-radius:9px;
     border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;
   }
   button:hover{color:var(--fg);border-color:var(--muted)}
+  .line{
+    display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 10px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;margin-bottom:12px;
+  }
+  .cell{display:flex;flex-direction:column;align-items:center}
+  .cell label,.cell .lbl{font-size:13px;color:var(--muted);margin-bottom:5px;white-space:nowrap}
+  input{
+    width:104px;height:46px;padding:0 8px;font-size:20px;text-align:center;
+    font-family:inherit;font-variant-numeric:tabular-nums;
+    border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);
+  }
+  input[type=time]{width:128px}
+  input.s{width:76px}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  .op,.val,.ans{height:46px;line-height:46px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .op{font-size:20px;color:var(--muted)}
+  .val{font-size:20px}
+  .ans{font-size:30px;font-weight:650;padding:0 14px;border-radius:10px;background:var(--ok-soft);color:var(--ok)}
+  .ans.main{background:var(--accent-soft);color:var(--accent)}
+  .ans.over{color:var(--accent)}
+  .note{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+  .note:empty{display:none}
+  @media (max-width:600px){
+    .line{padding:14px 12px;gap:10px 7px}
+    input{width:84px;font-size:18px}
+    input[type=time]{width:112px}
+    input.s{width:62px}
+    .op,.val{font-size:17px}
+    .ans{font-size:25px;padding:0 10px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>時刻 計算ツール</h1>
-  <p class="sub">数値を入れるとリアルタイムで計算されます</p>
-
-  <div class="formula">
-    ① 必要サイクル数 ＝ (現場の数 − 消費量) × 入り個数 ÷ 一度に生産できる個数<br>
-    ② 終了時間 ＝ 開始時刻 ＋ 必要サイクル数 × サイクル秒数 ÷ 3600<br>
-    ③ 残り時間 ＝ 朝の基準時刻（8:00）− 終了時間<br>
-    ④ 翌日作る個数 ＝ 残り時間 × 3600 ÷ サイクル秒数 × 一度に生産できる個数
+  <div class="top">
+    <h1>時刻 計算ツール</h1>
+    <button id="reset">リセット</button>
   </div>
 
-  <div class="card">
-    <div class="two">
-      <div class="row">
-        <label for="t">開始時刻</label>
-        <input type="time" id="t" value="15:00">
-      </div>
-      <div class="row">
-        <label for="tend">朝の基準時刻</label>
-        <input type="time" id="tend" value="08:00">
-      </div>
-    </div>
-    <div class="row">
-      <label for="b">現場の数</label>
-      <input type="number" id="b" step="any" value="359" inputmode="decimal">
-    </div>
-    <div class="row">
-      <label for="c">消費量</label>
-      <input type="number" id="c" step="any" value="220" inputmode="decimal">
-    </div>
-    <div class="row">
-      <label for="d">入り個数</label>
-      <input type="number" id="d" step="any" value="6" inputmode="decimal">
-    </div>
-    <div class="row">
-      <label for="e">サイクル秒数（小数可）</label>
-      <input type="number" id="e" step="any" value="49.64" inputmode="decimal">
-    </div>
-    <div class="row">
-      <label for="f">一度に生産できる個数（1サイクルの取り数）</label>
-      <input type="number" id="f" step="any" min="0" value="2" inputmode="decimal">
-    </div>
+  <div class="line">
+    <div class="op">(</div>
+    <div class="cell"><label for="b">現場の数</label><input type="number" id="b" value="359" step="any" inputmode="decimal"></div>
+    <div class="op">−</div>
+    <div class="cell"><label for="c">消費量</label><input type="number" id="c" value="220" step="any" inputmode="decimal"></div>
+    <div class="op">)</div>
+    <div class="op">×</div>
+    <div class="cell"><label for="d">入数</label><input type="number" id="d" value="6" class="s" step="any" inputmode="decimal"></div>
+    <div class="op">÷</div>
+    <div class="cell"><label for="f">取り数</label><input type="number" id="f" value="2" class="s" step="any" inputmode="decimal"></div>
+    <div class="op">×</div>
+    <div class="cell"><label for="e">サイクル（秒）</label><input type="number" id="e" value="49.64" step="any" inputmode="decimal"></div>
+    <div class="op">÷ 3600 ＝</div>
+    <div class="cell"><div class="lbl">残り時間</div><div class="ans" id="dur"></div></div>
   </div>
 
-  <div class="out">
-    <div class="lbl">終了時間</div>
-    <div class="clock" id="clock">0:00</div>
-    <div class="real" id="real"></div>
+  <div class="line">
+    <div class="cell"><label for="t">見た時間</label><input type="time" id="t" value="15:00"></div>
+    <div class="op">＋</div>
+    <div class="cell"><div class="lbl">現場のラベル残り時間</div><div class="val" id="dur2"></div></div>
+    <div class="op">＝</div>
+    <div class="cell"><div class="lbl">までもつ</div><div class="ans" id="clock"></div></div>
+    <div class="note" id="real"></div>
   </div>
 
-  <div class="out rest">
-    <div class="lbl" id="restLbl">残り時間（終了時刻まで）</div>
-    <div class="clock" id="rest">0:00</div>
-    <div class="note" id="restNote"></div>
-  </div>
-
-  <div class="out qty">
-    <div class="lbl">翌日作る個数</div>
-    <div class="clock" id="qty">0</div>
+  <div class="line">
+    <div class="cell"><label for="tend">朝の時刻</label><input type="time" id="tend" value="08:00"></div>
+    <div class="op">−</div>
+    <div class="cell"><div class="lbl">までもつ</div><div class="val" id="clock2"></div></div>
+    <div class="op">＝</div>
+    <div class="cell"><div class="lbl">朝まで</div><div class="ans" id="rest"></div></div>
+    <div class="op">× 3600 ÷</div>
+    <div class="cell"><div class="lbl">サイクル</div><div class="val" id="cy1"></div></div>
+    <div class="op">×</div>
+    <div class="cell"><div class="lbl">取り数</div><div class="val" id="f1"></div></div>
+    <div class="op">＝</div>
+    <div class="cell"><div class="lbl">次のラベル個数</div><div class="ans main" id="qty"></div></div>
     <div class="note" id="qtyNote"></div>
   </div>
 
-  <div class="card">
-    <div class="alt" id="alt" style="border-top:none;padding-top:0;margin-top:0"></div>
-    <div class="steps" id="steps"></div>
+  <div class="line">
+    <div class="cell"><label for="h">時間</label><input type="number" id="h" value="8" class="s" step="any" inputmode="decimal"></div>
+    <div class="op">時間 × 3600 ÷</div>
+    <div class="cell"><div class="lbl">サイクル</div><div class="val" id="cy2"></div></div>
+    <div class="op">×</div>
+    <div class="cell"><div class="lbl">取り数</div><div class="val" id="f2"></div></div>
+    <div class="op">＝</div>
+    <div class="cell"><div class="lbl">作れる個数</div><div class="ans main" id="hqty"></div></div>
   </div>
-
-  <button id="reset">リセット</button>
 </div>
 
 <script>
 (function(){
-  var ids = ['b','c','d','e','f'];
-  var els = {};
-  ids.forEach(function(k){ els[k] = document.getElementById(k); });
-  var tEl = document.getElementById('t');
-  var teEl = document.getElementById('tend');
-  var clockEl = document.getElementById('clock');
-  var realEl  = document.getElementById('real');
-  var restEl  = document.getElementById('rest');
-  var restNote= document.getElementById('restNote');
-  var restLbl = document.getElementById('restLbl');
-  var qtyEl   = document.getElementById('qty');
-  var qtyNote = document.getElementById('qtyNote');
-  var altEl   = document.getElementById('alt');
-  var stepEl  = document.getElementById('steps');
+  function $(id){ return document.getElementById(id); }
+  function num(id){ var v = parseFloat($(id).value); return isFinite(v) ? v : 0; }
+  function fmt(n, d){ return n.toLocaleString('ja-JP', {maximumFractionDigits:d}); }
+  function set(id, text){ $(id).textContent = text; }
 
-  function num(el){ var v = parseFloat(el.value); return isFinite(v) ? v : 0; }
-
-  function fmt(n, d){
-    if(!isFinite(n)) return '—';
-    return n.toLocaleString('ja-JP', {minimumFractionDigits:d, maximumFractionDigits:d});
-  }
-
-  // 総秒数 → "26:30" 形式（24時超えもそのまま表示）
-  function toClock(totalSec){
-    var sign = totalSec < 0 ? '−' : '';
-    var s = Math.round(Math.abs(totalSec));
-    var h = Math.floor(s / 3600);
-    var m = Math.floor((s % 3600) / 60);
-    var ss = s % 60;
-    var out = sign + h + ':' + String(m).padStart(2,'0');
-    if(ss !== 0) out += ':' + String(ss).padStart(2,'0');
-    return out;
+  // 分 → "21:45"（24時超えもそのまま表示）
+  function toClock(min){
+    var a = Math.abs(min);
+    return (min < 0 ? '−' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2,'0');
   }
 
   // 24時以上なら実際の時刻表記へ
-  function toReal(totalSec){
-    if(totalSec < 0) return '';
-    var s = Math.round(totalSec);
-    var h = Math.floor(s / 3600);
-    if(h < 24) return '';
-    var days = Math.floor(h / 24);
-    var rem  = s - days * 86400;
-    var rh = Math.floor(rem / 3600);
-    var rm = Math.floor((rem % 3600) / 60);
-    var prefix = days === 1 ? '翌日' : days + '日後';
-    var period = rh < 5 ? '深夜' : (rh < 12 ? '午前' : (rh < 18 ? '午後' : '夜'));
-    return '→ ' + prefix + ' ' + period + ' ' + rh + ':' + String(rm).padStart(2,'0');
+  function toReal(min){
+    if(min < 1440) return '';
+    var days = Math.floor(min / 1440), rem = min % 1440, h = Math.floor(rem / 60);
+    var period = h < 5 ? '深夜' : (h < 12 ? '午前' : (h < 18 ? '午後' : '夜'));
+    return '→ ' + (days === 1 ? '翌日' : days + '日後') + ' ' + period + ' ' + toClock(rem);
   }
 
-  function hms(el){
-    var v = el.value;
-    if(!v) return 0;
-    var p = v.split(':');
-    return (parseInt(p[0],10)||0) * 3600 + (parseInt(p[1],10)||0) * 60;
+  function minutes(id){
+    var p = ($(id).value || '0:0').split(':');
+    return (parseInt(p[0],10)||0) * 60 + (parseInt(p[1],10)||0);
   }
 
   function calc(){
-    var b = num(els.b), c = num(els.c), d = num(els.d), e = num(els.e);
-    var f = num(els.f) || 1;          // 一度に生産できる個数（0や空欄は1扱い）
-    var diff = b - c;                 // 残り本数
-    var qty  = diff * d;              // 残り個数
-    var cyc  = qty / f;               // 必要サイクル数
-    var sec  = cyc * e;               // 所要時間（秒）
-    var hours = sec / 3600;
+    var e = num('e'), f = num('f') || 1;   // 取り数の0や空欄は1扱い
+    var sec = (num('b') - num('c')) * num('d') / f * e;
+    var st = minutes('t'), en = minutes('tend');
+    if(en <= st) en += 1440;               // 見た時間より前なら翌朝
 
-    var st = hms(tEl);
-    var en = hms(teEl);
-    if(en <= st) en += 86400;         // 終了が開始より前 → 翌日扱い
+    // 表示は分単位に切り上げ、個数は秒単位の正確な値から計算
+    var dur = Math.ceil(sec / 60 - 1e-9);
+    var end = st + dur, rest = en - end;
+    var restSec = en * 60 - (st * 60 + sec);
+    var qty  = e ? restSec / e * f : 0;
+    var hqty = e ? num('h') * 3600 / e * f : 0;
 
-    var total = st + sec;             // 到達時刻
-    var rest  = en - total;           // 残り時間
-
-    clockEl.textContent = toClock(total);
-    clockEl.className = 'clock' + (total < 0 ? ' neg' : '');
-    realEl.textContent = toReal(total);
-
-    restEl.textContent = toClock(Math.abs(rest));
-    restEl.className = 'clock' + (rest < 0 ? ' over' : '');
-    restLbl.textContent = rest < 0 ? '超過時間（基準時刻オーバー）' : '残り時間（朝の基準時刻まで）';
-    restNote.textContent = toClock(en) + '（' + teEl.value + '） − ' + toClock(total)
-                         + ' ＝ ' + (rest < 0 ? '−' : '') + toClock(Math.abs(rest));
-
-    // ④ 翌日作る個数 ＝ 残り時間(秒) ÷ サイクル秒数 × 一度に生産できる個数
-    var nextQty = (e !== 0) ? (rest / e) * f : 0;
-    var nextInt = Math.floor(Math.abs(nextQty)) * (nextQty < 0 ? -1 : 1);
-    qtyEl.innerHTML = fmt(nextInt, 0) + '<span class="u">個</span>';
-    qtyNote.textContent = (rest < 0 ? '残り時間がマイナスのため参考値　' : '')
-                        + '正確な値 ' + fmt(nextQty, 2) + ' 個'
-                        + (d ? '　／　' + fmt(nextQty / d, 2) + ' 箱（÷入り個数 ' + fmt(d,0) + '）' : '');
-
-    altEl.innerHTML =
-      '<div><span>残り数（現場−消費）</span><b>' + fmt(diff, 0) + '</b></div>' +
-      '<div><span>合計個数（×入り個数）</span><b>' + fmt(qty, 0) + ' 個</b></div>' +
-      '<div><span>必要サイクル数（÷取り数 ' + fmt(f,0) + '）</span><b>' + fmt(cyc, 1) + ' 回</b></div>' +
-      '<div><span>所要時間</span><b>' + toClock(sec) + '（' + fmt(hours, 4) + ' h）</b></div>' +
-      '<div><span>開始時刻</span><b>' + toClock(st) + '</b></div>' +
-      '<div><span>終了時間</span><b>' + toClock(total) + '</b></div>' +
-      '<div><span>朝の基準時刻</span><b>' + toClock(en) + '</b></div>' +
-      '<div><span>残り時間</span><b>' + (rest<0?'−':'') + toClock(Math.abs(rest))
-        + '（' + fmt(rest/3600, 2) + ' h ＝ ' + fmt(rest, 0) + ' 秒）</b></div>' +
-      '<div><span>翌日作る個数</span><b>' + fmt(nextInt, 0) + ' 個</b></div>';
-
-    stepEl.innerHTML = '①②式： (' + fmt(b,0) + ' − ' + fmt(c,0) + ' = ' + fmt(diff,0) + ') × '
-                       + fmt(d,0) + ' ÷ ' + fmt(f,0) + ' = ' + fmt(cyc,1) + '回 × ' + fmt(e,2)
-                       + ' ÷ 3600 = ' + fmt(hours,4) + ' 時間<br>'
-                       + '④式： ' + fmt(rest/3600,4) + ' 時間 × 3600 ÷ ' + fmt(e,2)
-                       + ' × ' + fmt(f,0) + ' = ' + fmt(nextQty,2) + ' 個';
+    set('dur', toClock(dur));   set('dur2', toClock(dur));
+    set('clock', toClock(end)); set('clock2', toClock(end));
+    set('real', toReal(end));
+    set('rest', toClock(rest));
+    $('rest').className = 'ans' + (rest < 0 ? ' over' : '');
+    set('cy1', fmt(e, 3)); set('cy2', fmt(e, 3));
+    set('f1', fmt(f, 3));  set('f2', fmt(f, 3));
+    set('qty', fmt(Math.round(qty), 0) + ' 個');
+    set('hqty', fmt(Math.round(hqty), 0) + ' 個');
+    set('qtyNote', rest < 0 ? '朝の時刻を過ぎてももつため、個数はマイナスの参考値です' : '');
   }
 
-  ids.forEach(function(k){ els[k].addEventListener('input', calc); });
-  tEl.addEventListener('input', calc);
-  teEl.addEventListener('input', calc);
+  ['b','c','d','e','f','t','tend','h'].forEach(function(id){ $(id).addEventListener('input', calc); });
 
-  document.getElementById('reset').addEventListener('click', function(){
-    tEl.value = '15:00'; teEl.value = '08:00';
-    els.b.value = 0; els.c.value = 0; els.d.value = 1; els.e.value = 0; els.f.value = 1;
-    calc(); els.b.focus();
+  $('reset').addEventListener('click', function(){
+    var init = {t:'15:00', tend:'08:00', b:0, c:0, d:1, e:0, f:1, h:8};
+    Object.keys(init).forEach(function(id){ $(id).value = init[id]; });
+    calc(); $('b').focus();
   });
 
   calc();

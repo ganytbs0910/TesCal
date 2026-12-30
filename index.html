@@ -22,216 +22,155 @@
   }
   *{box-sizing:border-box}
   body{
-    margin:0; padding:20px 16px 40px;
+    margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column;
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
-    background:var(--bg); color:var(--fg); line-height:1.6;
+    background:var(--bg); color:var(--fg); line-height:1.3;
   }
-  .wrap{max-width:1200px;margin:0 auto;display:flex;align-items:flex-start;gap:16px}
-  .main{flex:1;min-width:0}
-  .tabs{display:flex;flex-direction:column;gap:4px;flex:none;width:68px;position:sticky;top:12px}
-  .tabs button{padding:0;height:38px;font-size:15px;font-weight:600;font-family:inherit}
-  .tabs button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:var(--card)}
-  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-  h1{font-size:19px;margin:0;font-weight:650}
+  h1{font-size:17px;margin:0;padding:12px 14px;font-weight:650}
+  .scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line)}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 4px;text-align:center;white-space:nowrap;background:var(--card);border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;z-index:2;font-size:12px;font-weight:500;color:var(--muted);background:var(--bg);box-shadow:0 -3px 0 var(--bg)}
+  .name{position:sticky;left:0;z-index:1;font-size:16px;font-weight:650;padding:8px 10px;border-right:1px solid var(--line);box-shadow:-3px 0 0 var(--card)}
+  thead .name{z-index:3;box-shadow:-3px -3px 0 var(--bg)}
+  .g{border-left:1px solid var(--line);padding-left:8px}
+  .cell{display:flex;align-items:center;justify-content:center;gap:5px}
+  .op{color:var(--muted);font-size:14px}
+  input{
+    width:62px;height:38px;padding:0 4px;font-size:16px;text-align:center;
+    font-family:inherit;font-variant-numeric:tabular-nums;
+    border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);
+    appearance:textfield;-moz-appearance:textfield;
+  }
+  input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input::-webkit-calendar-picker-indicator{display:none}
+  input.s{width:44px}
+  input[type=time]{width:72px}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  .ans{font-size:19px;font-weight:650;padding:6px 8px;border-radius:8px;background:var(--ok-soft);color:var(--ok)}
+  .ans.main{background:var(--accent-soft);color:var(--accent)}
+  .ans.over{color:var(--accent)}
+  .real{font-size:11px;color:var(--accent);margin-top:3px}
+  .real:empty{display:none}
   button{
-    padding:8px 16px;font-size:14px;border-radius:9px;
+    padding:7px 9px;font-size:12px;font-family:inherit;border-radius:8px;
     border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;
   }
   button:hover{color:var(--fg);border-color:var(--muted)}
-  .line{
-    display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 10px;
-    background:var(--card);border:1px solid var(--line);border-radius:14px;
-    padding:16px 18px;margin-bottom:12px;
-  }
-  .cell{display:flex;flex-direction:column;align-items:center}
-  .cell label,.cell .lbl{font-size:13px;color:var(--muted);margin-bottom:5px;white-space:nowrap}
-  input{
-    width:104px;height:46px;padding:0 8px;font-size:20px;text-align:center;
-    font-family:inherit;font-variant-numeric:tabular-nums;
-    border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);
-  }
-  input[type=time]{width:128px}
-  input.s{width:76px}
-  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
-  .op,.val,.ans{height:46px;line-height:46px;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .op{font-size:20px;color:var(--muted)}
-  .val{font-size:20px}
-  .ans{font-size:30px;font-weight:650;padding:0 14px;border-radius:10px;background:var(--ok-soft);color:var(--ok)}
-  .ans.main{background:var(--accent-soft);color:var(--accent)}
-  .ans.over{color:var(--accent)}
-  .note{flex-basis:100%;font-size:12.5px;color:var(--muted)}
-  .note:empty{display:none}
-  @media (max-width:600px){
-    body{padding-left:8px;padding-right:8px}
-    .wrap{gap:8px}
-    .tabs{width:44px}
-    .tabs button{font-size:13px}
-    .line{padding:14px 12px;gap:10px 7px}
-    input{width:84px;font-size:18px}
-    input[type=time]{width:112px}
-    input.s{width:62px}
-    .op,.val{font-size:17px}
-    .ans{font-size:25px;padding:0 10px}
-  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav class="tabs" id="tabs" aria-label="S1〜S14の切り替え"></nav>
-  <div class="main">
-  <div class="top">
-    <h1><span id="cur"></span> 時刻 計算ツール</h1>
-    <button id="reset">リセット</button>
-  </div>
-
-  <div class="line">
-    <div class="op">(</div>
-    <div class="cell"><label for="b">現場の数</label><input type="number" id="b" value="359" step="any" inputmode="decimal"></div>
-    <div class="op">−</div>
-    <div class="cell"><label for="c">消費量</label><input type="number" id="c" value="220" step="any" inputmode="decimal"></div>
-    <div class="op">)</div>
-    <div class="op">×</div>
-    <div class="cell"><label for="d">入数</label><input type="number" id="d" value="6" class="s" step="any" inputmode="decimal"></div>
-    <div class="op">÷</div>
-    <div class="cell"><label for="f">取り数</label><input type="number" id="f" value="2" class="s" step="any" inputmode="decimal"></div>
-    <div class="op">×</div>
-    <div class="cell"><label for="e">サイクル（秒）</label><input type="number" id="e" value="49.64" step="any" inputmode="decimal"></div>
-    <div class="op">÷ 3600 ＝</div>
-    <div class="cell"><div class="lbl">残り時間</div><div class="ans" id="dur"></div></div>
-  </div>
-
-  <div class="line">
-    <div class="cell"><label for="t">見た時間</label><input type="time" id="t" value="15:00"></div>
-    <div class="op">＋</div>
-    <div class="cell"><div class="lbl">現場のラベル残り時間</div><div class="val" id="dur2"></div></div>
-    <div class="op">＝</div>
-    <div class="cell"><div class="lbl">までもつ</div><div class="ans" id="clock"></div></div>
-    <div class="note" id="real"></div>
-  </div>
-
-  <div class="line">
-    <div class="cell"><label for="tend">朝の時刻</label><input type="time" id="tend" value="08:00"></div>
-    <div class="op">−</div>
-    <div class="cell"><div class="lbl">までもつ</div><div class="val" id="clock2"></div></div>
-    <div class="op">＝</div>
-    <div class="cell"><div class="lbl">朝まで</div><div class="ans" id="rest"></div></div>
-    <div class="op">× 3600 ÷</div>
-    <div class="cell"><div class="lbl">サイクル</div><div class="val" id="cy1"></div></div>
-    <div class="op">×</div>
-    <div class="cell"><div class="lbl">取り数</div><div class="val" id="f1"></div></div>
-    <div class="op">＝</div>
-    <div class="cell"><div class="lbl">次のラベル個数</div><div class="ans main" id="qty"></div></div>
-    <div class="note" id="qtyNote"></div>
-  </div>
-
-  <div class="line">
-    <div class="cell"><label for="h">時間</label><input type="number" id="h" value="8" class="s" step="any" inputmode="decimal"></div>
-    <div class="op">時間 × 3600 ÷</div>
-    <div class="cell"><div class="lbl">サイクル</div><div class="val" id="cy2"></div></div>
-    <div class="op">×</div>
-    <div class="cell"><div class="lbl">取り数</div><div class="val" id="f2"></div></div>
-    <div class="op">＝</div>
-    <div class="cell"><div class="lbl">作れる個数</div><div class="ans main" id="hqty"></div></div>
-  </div>
-  </div>
+<h1>時刻 計算ツール</h1>
+<div class="scroll">
+  <table>
+    <thead><tr>
+      <th class="name"></th>
+      <th>現場の数</th><th>消費量</th><th>入数</th><th>取り数</th><th>サイクル（秒）</th><th>残り時間</th>
+      <th class="g">見た時間</th><th>までもつ</th>
+      <th class="g">朝の時刻</th><th>朝まで</th><th>次のラベル個数</th>
+      <th class="g">時間</th><th>作れる個数</th><th></th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
 </div>
 
 <script>
 (function(){
-  function $(id){ return document.getElementById(id); }
-  function num(id){ var v = parseFloat($(id).value); return isFinite(v) ? v : 0; }
-  function fmt(n, d){ return n.toLocaleString('ja-JP', {maximumFractionDigits:d}); }
-  function set(id, text){ $(id).textContent = text; }
+  var COUNT = 14, KEY = 'tescal-tabs';
+  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8'};
+  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8'};
+  var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間'};
+  var IDS = Object.keys(INITIAL), data = {};
+
+  function fmt(n){ return Math.round(n).toLocaleString('ja-JP'); }
 
   // 分 → "21:45"（24時超えもそのまま表示）
   function toClock(min){
     var a = Math.abs(min);
     return (min < 0 ? '−' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2,'0');
   }
-
   // 24時以上なら実際の時刻表記へ
   function toReal(min){
     if(min < 1440) return '';
-    var days = Math.floor(min / 1440), rem = min % 1440, h = Math.floor(rem / 60);
-    var period = h < 5 ? '深夜' : (h < 12 ? '午前' : (h < 18 ? '午後' : '夜'));
-    return '→ ' + (days === 1 ? '翌日' : days + '日後') + ' ' + period + ' ' + toClock(rem);
+    var days = Math.floor(min / 1440);
+    return (days === 1 ? '翌日' : days + '日後') + ' ' + toClock(min % 1440);
   }
-
-  function minutes(id){
-    var p = ($(id).value || '0:0').split(':');
+  function minutes(v){
+    var p = (v || '0:0').split(':');
     return (parseInt(p[0],10)||0) * 60 + (parseInt(p[1],10)||0);
   }
-
-  function calc(){
-    var e = num('e'), f = num('f') || 1;   // 取り数の0や空欄は1扱い
-    var sec = (num('b') - num('c')) * num('d') / f * e;
-    var st = minutes('t'), en = minutes('tend');
-    if(en <= st) en += 1440;               // 見た時間より前なら翌朝
-
-    // 表示は分単位に切り上げ、個数は秒単位の正確な値から計算
-    var dur = Math.ceil(sec / 60 - 1e-9);
-    var end = st + dur, rest = en - end;
-    var restSec = en * 60 - (st * 60 + sec);
-    var qty  = e ? restSec / e * f : 0;
-    var hqty = e ? num('h') * 3600 / e * f : 0;
-
-    set('dur', toClock(dur));   set('dur2', toClock(dur));
-    set('clock', toClock(end)); set('clock2', toClock(end));
-    set('real', toReal(end));
-    set('rest', toClock(rest));
-    $('rest').className = 'ans' + (rest < 0 ? ' over' : '');
-    set('cy1', fmt(e, 3)); set('cy2', fmt(e, 3));
-    set('f1', fmt(f, 3));  set('f2', fmt(f, 3));
-    set('qty', fmt(Math.round(qty), 0) + ' 個');
-    set('hqty', fmt(Math.round(hqty), 0) + ' 個');
-    set('qtyNote', rest < 0 ? '朝の時刻を過ぎてももつため、個数はマイナスの参考値です' : '');
-  }
-
-  // ---- S1〜S14 のタブ（入力値はタブごとに、この端末のブラウザへ保存） ----
-  var IDS = ['b','c','d','e','f','t','tend','h'], COUNT = 14, KEY = 'tescal-tabs';
-  var RESET = {t:'15:00', tend:'08:00', b:'0', c:'0', d:'1', e:'0', f:'1', h:'8'};
-  var data = {}, current = 'S1', buttons = {};
-
-  function read(){
-    var v = {};
-    IDS.forEach(function(id){ v[id] = $(id).value; });
-    return v;
-  }
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify({current:current, data:data})); }catch(err){}
-  }
-  function show(name){
-    current = name;
-    IDS.forEach(function(id){ $(id).value = data[name][id]; });
-    Object.keys(buttons).forEach(function(n){ buttons[n].setAttribute('aria-current', n === name); });
-    set('cur', name);
-    calc();
+    try{ localStorage.setItem(KEY, JSON.stringify({data:data})); }catch(err){}
   }
 
-  var initial = read(), saved = {};
-  try{ saved = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(err){}
+  function field(name, id, before, after){
+    var time = id === 't' || id === 'tend', small = id === 'd' || id === 'f' || id === 'h';
+    return '<div class="cell">' + (before ? '<span class="op">' + before + '</span>' : '')
+      + '<input data-id="' + id + '" aria-label="' + name + ' ' + LABEL[id] + '" '
+      + (time ? 'type="time"' : 'type="number" step="any" inputmode="decimal"')
+      + (small ? ' class="s"' : '') + '>'
+      + (after ? '<span class="op">' + after + '</span>' : '') + '</div>';
+  }
+  function answer(id, cls){
+    return '<div class="cell"><span class="op">＝</span><span class="ans ' + cls + '" data-out="' + id + '"></span></div>';
+  }
+
+  function addRow(name){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<th class="name" scope="row">' + name + '</th>'
+      + '<td>' + field(name,'b','(') + '</td><td>' + field(name,'c','−',')') + '</td>'
+      + '<td>' + field(name,'d','×') + '</td><td>' + field(name,'f','÷') + '</td>'
+      + '<td>' + field(name,'e','×') + '</td><td>' + answer('dur','') + '</td>'
+      + '<td class="g">' + field(name,'t') + '</td>'
+      + '<td>' + answer('clock','') + '<div class="real" data-out="real"></div></td>'
+      + '<td class="g">' + field(name,'tend') + '</td><td>' + answer('rest','') + '</td>'
+      + '<td>' + answer('qty','main') + '</td>'
+      + '<td class="g">' + field(name,'h') + '</td><td>' + answer('hqty','main') + '</td>'
+      + '<td><button type="button" aria-label="' + name + 'をリセット">リセット</button></td>';
+
+    function input(id){ return tr.querySelector('[data-id="' + id + '"]'); }
+    function out(id){ return tr.querySelector('[data-out="' + id + '"]'); }
+    function num(id){ var v = parseFloat(data[name][id]); return isFinite(v) ? v : 0; }
+
+    function calc(){
+      var e = num('e'), f = num('f') || 1;   // 取り数の0や空欄は1扱い
+      var sec = (num('b') - num('c')) * num('d') / f * e;
+      var st = minutes(data[name].t), en = minutes(data[name].tend);
+      if(en <= st) en += 1440;               // 見た時間より前なら翌朝
+
+      // 表示は分単位に切り上げ、個数は秒単位の正確な値から計算
+      var dur = Math.ceil(sec / 60 - 1e-9), end = st + dur, rest = en - end;
+      out('dur').textContent   = toClock(dur);
+      out('clock').textContent = toClock(end);
+      out('real').textContent  = toReal(end);
+      out('rest').textContent  = toClock(rest);
+      out('rest').classList.toggle('over', rest < 0);
+      out('qty').textContent   = fmt(e ? (en * 60 - st * 60 - sec) / e * f : 0) + ' 個';
+      out('hqty').textContent  = fmt(e ? num('h') * 3600 / e * f : 0) + ' 個';
+    }
+    function fill(){
+      IDS.forEach(function(id){ input(id).value = data[name][id]; });
+      calc();
+    }
+
+    IDS.forEach(function(id){
+      input(id).addEventListener('input', function(){ data[name][id] = this.value; calc(); save(); });
+    });
+    tr.querySelector('button').addEventListener('click', function(){
+      data[name] = Object.assign({}, RESET);
+      fill(); save(); input('b').focus();
+    });
+
+    document.getElementById('rows').appendChild(tr);
+    fill();
+  }
+
+  var saved = {};
+  try{ saved = (JSON.parse(localStorage.getItem(KEY)) || {}).data || {}; }catch(err){}
   for(var i = 1; i <= COUNT; i++){
-    (function(name){
-      data[name] = Object.assign({}, initial, (saved.data || {})[name]);
-      var btn = document.createElement('button');
-      btn.type = 'button'; btn.textContent = name;
-      btn.addEventListener('click', function(){ show(name); save(); });
-      buttons[name] = btn;
-      $('tabs').appendChild(btn);
-    })('S' + i);
+    data['S' + i] = Object.assign({}, INITIAL, saved['S' + i]);
+    addRow('S' + i);
   }
-
-  IDS.forEach(function(id){
-    $(id).addEventListener('input', function(){ data[current] = read(); calc(); save(); });
-  });
-
-  // リセットは表示中のタブだけ
-  $('reset').addEventListener('click', function(){
-    data[current] = Object.assign({}, RESET);
-    show(current); save(); $('b').focus();
-  });
-
-  show(data[saved.current] ? saved.current : 'S1');
 })();
 </script>
 </body>

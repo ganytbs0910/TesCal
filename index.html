@@ -26,7 +26,11 @@
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
     background:var(--bg); color:var(--fg); line-height:1.6;
   }
-  .wrap{max-width:1120px;margin:0 auto}
+  .wrap{max-width:1200px;margin:0 auto;display:flex;align-items:flex-start;gap:16px}
+  .main{flex:1;min-width:0}
+  .tabs{display:flex;flex-direction:column;gap:4px;flex:none;width:68px;position:sticky;top:12px}
+  .tabs button{padding:0;height:38px;font-size:15px;font-weight:600;font-family:inherit}
+  .tabs button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:var(--card)}
   .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
   h1{font-size:19px;margin:0;font-weight:650}
   button{
@@ -58,6 +62,10 @@
   .note{flex-basis:100%;font-size:12.5px;color:var(--muted)}
   .note:empty{display:none}
   @media (max-width:600px){
+    body{padding-left:8px;padding-right:8px}
+    .wrap{gap:8px}
+    .tabs{width:44px}
+    .tabs button{font-size:13px}
     .line{padding:14px 12px;gap:10px 7px}
     input{width:84px;font-size:18px}
     input[type=time]{width:112px}
@@ -69,8 +77,10 @@
 </head>
 <body>
 <div class="wrap">
+  <nav class="tabs" id="tabs" aria-label="S1〜S14の切り替え"></nav>
+  <div class="main">
   <div class="top">
-    <h1>時刻 計算ツール</h1>
+    <h1><span id="cur"></span> 時刻 計算ツール</h1>
     <button id="reset">リセット</button>
   </div>
 
@@ -122,6 +132,7 @@
     <div class="cell"><div class="lbl">取り数</div><div class="val" id="f2"></div></div>
     <div class="op">＝</div>
     <div class="cell"><div class="lbl">作れる個数</div><div class="ans main" id="hqty"></div></div>
+  </div>
   </div>
 </div>
 
@@ -176,15 +187,51 @@
     set('qtyNote', rest < 0 ? '朝の時刻を過ぎてももつため、個数はマイナスの参考値です' : '');
   }
 
-  ['b','c','d','e','f','t','tend','h'].forEach(function(id){ $(id).addEventListener('input', calc); });
+  // ---- S1〜S14 のタブ（入力値はタブごとに、この端末のブラウザへ保存） ----
+  var IDS = ['b','c','d','e','f','t','tend','h'], COUNT = 14, KEY = 'tescal-tabs';
+  var RESET = {t:'15:00', tend:'08:00', b:'0', c:'0', d:'1', e:'0', f:'1', h:'8'};
+  var data = {}, current = 'S1', buttons = {};
 
-  $('reset').addEventListener('click', function(){
-    var init = {t:'15:00', tend:'08:00', b:0, c:0, d:1, e:0, f:1, h:8};
-    Object.keys(init).forEach(function(id){ $(id).value = init[id]; });
-    calc(); $('b').focus();
+  function read(){
+    var v = {};
+    IDS.forEach(function(id){ v[id] = $(id).value; });
+    return v;
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify({current:current, data:data})); }catch(err){}
+  }
+  function show(name){
+    current = name;
+    IDS.forEach(function(id){ $(id).value = data[name][id]; });
+    Object.keys(buttons).forEach(function(n){ buttons[n].setAttribute('aria-current', n === name); });
+    set('cur', name);
+    calc();
+  }
+
+  var initial = read(), saved = {};
+  try{ saved = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(err){}
+  for(var i = 1; i <= COUNT; i++){
+    (function(name){
+      data[name] = Object.assign({}, initial, (saved.data || {})[name]);
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.textContent = name;
+      btn.addEventListener('click', function(){ show(name); save(); });
+      buttons[name] = btn;
+      $('tabs').appendChild(btn);
+    })('S' + i);
+  }
+
+  IDS.forEach(function(id){
+    $(id).addEventListener('input', function(){ data[current] = read(); calc(); save(); });
   });
 
-  calc();
+  // リセットは表示中のタブだけ
+  $('reset').addEventListener('click', function(){
+    data[current] = Object.assign({}, RESET);
+    show(current); save(); $('b').focus();
+  });
+
+  show(data[saved.current] ? saved.current : 'S1');
 })();
 </script>
 </body>

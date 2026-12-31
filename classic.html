@@ -331,6 +331,24 @@
   $('m-' + state.src).value = state.value;
   calc();
 })();
+
+// ---- 数字の欄はタップすると空になる。何も打たずに離れたら元の値に戻す ----
+(function(){
+  var before = '', typed = false;
+  function isNum(el){ return el.tagName === 'INPUT' && el.type === 'number'; }
+  document.addEventListener('focusin', function(ev){
+    if(!isNum(ev.target)) return;
+    before = ev.target.value; typed = false;
+    ev.target.value = '';   // 表示だけ消す（計算と保存は打ち始めるまで元の値のまま）
+  });
+  document.addEventListener('input', function(){ typed = true; });
+  document.addEventListener('focusout', function(ev){
+    var el = ev.target;
+    if(!isNum(el) || el.value !== '') return;
+    el.value = before;
+    if(typed) el.dispatchEvent(new Event('input', {bubbles:true}));   // 打ってから全部消した場合は計算も戻す
+  });
+})();
 </script>
 </body>
 </html>

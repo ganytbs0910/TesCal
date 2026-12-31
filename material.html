@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#e9edf1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="材料の計算">
-<meta name="description" content="製品の数から、ダンボール・仕切り・原料などの必要な数を計算するツール">
+<meta name="description" content="製品の数から、箱・仕切り・原料などの必要な数を計算するツール">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c96442'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>時</text></svg>">
 <script>
   // 「戻る」で古い内容のまま表示されないよう読み直す
@@ -53,15 +53,23 @@
   tbody th{text-align:left;font-size:16px}
   thead th:first-child{text-align:left}
   td{text-align:right;font-size:14px;color:var(--muted)}
-  td small{font-size:12px}
-  .u{display:inline-block;width:1em;text-align:left}
+  .u{display:inline-block;width:1.6em;text-align:left}
+  table+table{margin-top:14px}
+  tbody th small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+  .cap small{display:block;padding-right:2.2em;font-size:12px;font-weight:600;color:var(--fg)}
+  @media (min-width:1000px){
+    main{max-width:1180px;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+    .lead,.matnote{grid-column:1/3} table+table{margin-top:0}
+  }
+  output.m{display:inline-block;width:128px;font-size:24px;font-weight:700;text-align:center;color:var(--fg);vertical-align:middle}
+  .goal>*{background:var(--pick)}
   input.s{width:72px}
   input.m{width:128px;height:46px;font-size:22px;background:var(--ok-soft);color:var(--ok)}
   input.m.src{background:var(--card);color:var(--fg);border:2px solid var(--accent)}
   .matnote{min-height:22px;margin:0 0 10px;font-size:15px;font-weight:600;color:var(--accent)}
   @media (max-width:480px){
-    main{padding:0 8px 20px} th,td{padding:6px} tbody th{font-size:14px} td small{display:block}
-    input.s{width:58px} input.m{width:104px;font-size:19px}
+    main{padding:0 8px 20px} th,td{padding:6px} tbody th{font-size:14px}
+    input.s{width:58px} input.m,output.m{width:104px;font-size:19px}
   }
 </style>
 </head>
@@ -71,37 +79,48 @@
   <a class="swap" href="index.html">時刻の計算に切り替え</a>
 </header>
 <main>
-  <p class="lead">「必要な数」はどの欄に入れても、残りが計算されます</p>
+  <p class="lead">製品の数と右の欄を入れると計算されます。総重量などのkgから逆算もできます</p>
   <div class="matnote" id="m-note" aria-live="polite"></div>
   <table>
-    <thead><tr><th>材料</th><th>ダンボール<br>1つあたり</th><th>必要な数</th></tr></thead>
+    <thead><tr><th>数</th><th>必要な数</th><th>箱1つあたり</th></tr></thead>
     <tbody>
-      <tr><th scope="row">製品</th><td><input type="number" min="0" step="any" inputmode="decimal" id="r-per" class="s" aria-label="製品 ダンボール1つあたりの個数"> 個</td><td><input type="number" min="0" step="any" inputmode="decimal" id="m-n" class="m" aria-label="製品 必要な数"> 個</td></tr>
-      <tr><th scope="row">ダンボール</th><td></td><td><input type="number" min="0" step="any" inputmode="decimal" id="m-box" class="m" aria-label="ダンボール 必要な数"> 個</td></tr>
+      <tr><th scope="row">製品</th><td><input type="number" min="0" step="any" inputmode="decimal" id="m-n" class="m" aria-label="製品 作る数"> <span class="u">個</span></td><td class="cap"><small>入り数</small><input type="number" min="0" step="any" inputmode="decimal" id="r-per" class="s" aria-label="入り数（箱1つに入る製品の数）"> <span class="u">個</span></td></tr>
+      <tr><th scope="row">箱<small>製品 ÷ 入り数</small></th><td><output id="m-box" class="m" aria-label="箱 必要な数"></output> <span class="u">個</span></td><td></td></tr>
     </tbody>
     <tbody id="items"></tbody>
+  </table>
+  <table>
+    <thead><tr><th>重さ</th><th>必要な量</th><th>入力</th></tr></thead>
     <tbody>
-      <tr><th scope="row">原料</th><td><small>製品1個に </small><input type="number" min="0" step="any" inputmode="decimal" id="r-raw" class="s" aria-label="原料 製品1個あたりのグラム数"> <span class="u">g</span></td><td><input type="number" min="0" step="any" inputmode="decimal" id="m-raw" class="m" aria-label="原料 必要なグラム数"> <span class="u">g</span></td></tr>
+      <tr><th scope="row">製品の重さ<small>1個あたり</small></th><td></td><td><input type="number" min="0" step="any" inputmode="decimal" id="r-raw" class="s" aria-label="製品1個の重さ（g）"> <span class="u">g</span></td></tr>
+      <tr><th scope="row">総重量<small>製品 × 重さ ÷ 1000</small></th><td><input type="number" min="0" step="any" inputmode="decimal" id="m-total" class="m" aria-label="総重量（kg）"> <span class="u">kg</span></td><td></td></tr>
+      <tr><th scope="row">MB<small>総重量 × 割合</small></th><td><input type="number" min="0" step="any" inputmode="decimal" id="m-mb" class="m" aria-label="MB（kg）"> <span class="u">kg</span></td><td><input type="number" min="0" step="any" inputmode="decimal" id="r-mb" class="s" aria-label="MBの割合（%）"> <span class="u">%</span></td></tr>
+      <tr class="goal"><th scope="row">必要な原料<small>総重量 − MB</small></th><td><input type="number" min="0" step="any" inputmode="decimal" id="m-net" class="m" aria-label="必要な原料（kg）"> <span class="u">kg</span></td><td></td></tr>
     </tbody>
   </table>
 </main>
 <script>
 // ---- 材料の計算：最後に入力した欄を基準に、残りを計算する ----
 (function(){
-  var KEY = 'tescal-material', state = {src:'n', value:'200', rule:{per:'5', raw:'1680'}};
-  // ダンボール1つあたりの枚数で決まる材料。[id, 名前, 初期の枚数]　増やすときはここに足す
+  var KEY = 'tescal-material', state = {src:'n', value:'200', rule:{per:'5', raw:'1680', mb:'1'}};   // raw: 製品1個の重さ(g)　mb: MBの割合(%)
+  // 箱1つあたりの枚数で決まる材料。[id, 名前, 初期の枚数]　増やすときはここに足す
   var ITEMS = [
-    ['case','箱','1'],
     ['bottom','仕切り(底)',''], ['vert','仕切り(縦)',''], ['top','仕切り(上)',''],
     ['bag','専用袋',''], ['mirror','ミラーマット',''], ['pef','ペフ','']
   ];
   var IDS = ITEMS.map(function(it){ return it[0]; });
-  var OUT = ['n','box'].concat(IDS, 'raw'), RULE = ['per'].concat(IDS, 'raw');
+  var KG = ['total','mb','net'];   // 総重量・MB・必要な原料
+  var OUT = ['n'].concat(KG), RULE = ['per'].concat(IDS, 'raw', 'mb');
   ITEMS.forEach(function(it){ state.rule[it[0]] = it[2]; });
   try{
     var saved = JSON.parse(localStorage.getItem(KEY));
     if(saved){
       Object.assign(state.rule, saved.rule);
+      if(saved.src === 'raw'){ saved.src = 'total'; saved.value = String(parseFloat(saved.value) / 1000 || ''); }   // 以前の「原料(g)」
+      if(['box','case','div'].concat(IDS).indexOf(saved.src) >= 0){   // 以前は箱や仕切りの数からも入力できた
+        var each = saved.src === 'box' ? 1 : parseFloat(state.rule[saved.src]);
+        saved.src = 'n'; saved.value = String(Math.floor(parseFloat(saved.value) / each) * parseFloat(state.rule.per) || '');
+      }
       // 最後に入力した欄が今はもう無い材料なら、製品の初期値から始める
       if(OUT.indexOf(saved.src) >= 0){ state.src = saved.src; state.value = saved.value; }
     }
@@ -111,43 +130,45 @@
   var NUM = '<input type="number" min="0" step="any" inputmode="decimal" placeholder="–" ';
   $('items').innerHTML = ITEMS.map(function(it){
     return '<tr><th scope="row">' + it[1] + '</th>'
-      + '<td>' + NUM + 'id="r-' + it[0] + '" class="s" aria-label="' + it[1] + ' ダンボール1つあたりの枚数"> 枚</td>'
-      + '<td>' + NUM + 'id="m-' + it[0] + '" class="m" aria-label="' + it[1] + ' 必要な枚数"> 枚</td></tr>';
+      + '<td><output id="m-' + it[0] + '" class="m" aria-label="' + it[1] + ' 必要な枚数"></output> <span class="u">枚</span></td>'
+      + '<td>' + NUM + 'id="r-' + it[0] + '" class="s" aria-label="' + it[1] + ' 箱1つあたりの枚数"> <span class="u">枚</span></td></tr>';
   }).join('');
   function pos(v){ v = parseFloat(v); return isFinite(v) && v > 0 ? v : 0; }
   function floor(x){ return Math.floor(x + 1e-9); }
   function ceil(x){ return Math.ceil(x - 1e-9); }
-  function tidy(x){ return Math.round(x * 100) / 100; }
-  function show(x){ return tidy(x).toLocaleString('ja-JP'); }
+  function round(x){ return Math.round(x + 1e-9) || 0; }   // 四捨五入（表示のときだけ。計算は丸める前の値で行う）
+  function show(x){ return x.toLocaleString('ja-JP', {maximumFractionDigits:3}); }
 
   function calc(){
     var R = state.rule, v = pos(state.value), src = state.src, note = [];
-    var per = pos(R.per), each = IDS.indexOf(src) >= 0 ? pos(R[src]) : 1;   // each: ダンボール1つあたりの枚数
-    var one = pos(R.raw);   // 製品1個の原料(g)
-    var need = per && each && (src !== 'raw' || one);
+    var per = pos(R.per);
+    // 製品1個あたりのkg：総重量、そのうちのMB、残りの原料
+    var kg = pos(R.raw) / 1000, rate = Math.min(pos(R.mb) / 100, 1);
+    var one = {total:kg, mb:kg * rate, net:kg * (1 - rate)}, isKg = KG.indexOf(src) >= 0;
+    var need = per && (!isKg || one[src]);
     var n = 0, box = 0;
 
-    if(!need) note.push('「あたり」の数字を入れると計算できます');
+    if(!need) note.push('右の欄の数字を入れると計算できます');
     else {
-      if(src === 'n')        n = ceil(v);
-      else if(src === 'raw') n = floor(v / one);
-      else                   n = floor(v / each) * per;
+      n = isKg ? floor(v / one[src]) : ceil(v);
       box = ceil(n / per);
     }
-    var res = {n:n, box:box, raw:n * one};
-    IDS.forEach(function(id){ res[id] = pos(R[id]) ? box * pos(R[id]) : ''; });   // 枚数が未入力の材料は空欄
+    var res = {n:n};
+    KG.forEach(function(id){ res[id] = n * one[id]; });
 
     if(need && src !== 'n'){
-      var left = tidy(v - res[src]), unit = {box:'個', raw:'g'}[src] || '枚';
-      if(v && !n) note.push(src === 'raw' ? '製品1個分（' + show(one) + ' g）に足りません' : 'ダンボール1つ分に足りません');
-      else if(left > 0) note.push('余り ' + show(left) + ' ' + unit);
+      var left = round(v - res[src]);
+      if(v && !n) note.push('製品1個分（' + show(one[src]) + ' kg）に足りません');
+      else if(left > 0) note.push('余り ' + show(left) + ' kg');
     }
-    if(box && n < box * per) note.push('最後のダンボールは ' + show(n - (box - 1) * per) + ' 個入り');
+    if(box && n < box * per) note.push('最後の箱は ' + show(n - (box - 1) * per) + ' 個入り');
 
     OUT.forEach(function(id){
-      if(id !== src) $('m-' + id).value = res[id] === '' ? '' : tidy(res[id]);
+      if(id !== src) $('m-' + id).value = round(res[id]);
       $('m-' + id).classList.toggle('src', id === src);
     });
+    IDS.forEach(function(id){ $('m-' + id).value = pos(R[id]) ? show(round(box * pos(R[id]))) : '–'; });   // 枚数が未入力なら「–」
+    $('m-box').value = show(box || 0);   // -0 を 0 にする
     $('m-note').textContent = note.join('　／　');
   }
   function update(){

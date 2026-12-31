@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>材料の計算</title>
+<meta name="theme-color" content="#e9edf1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="材料の計算">
+<meta name="description" content="製品の数から、ダンボール・仕切り・原料などの必要な数を計算するツール">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c96442'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>時</text></svg>">
+<script>
+  // 「戻る」で古い内容のまま表示されないよう読み直す
+  addEventListener('pageshow', function(ev){ if(ev.persisted) location.reload(); });
+</script>
+<style>
+  :root{
+    --bg:#e9edf1; --card:#fff; --fg:#17212b; --muted:#5a6875; --line:#d5dce3; --edge:#a9b5c0; --pick:#e4eefa;
+    --label:#1f64ad; --next:#cfc6ec; --plan:#1f7a4d; --change:#f0b429; --after:#a9dbe0;
+    --next-t:#5b45a5; --change-t:#8a5a00; --after-t:#0d6b76; --bad:#c22f2f;
+    --ok:var(--plan); --ok-soft:#e2f1e9; --accent:var(--label);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#11171d; --card:#1b232b; --fg:#ecf1f5; --muted:#9dabb8; --line:#2e3944; --edge:#566573; --pick:#22344a;
+      --label:#3d82cc; --next:#4a3f78; --plan:#2f8f60; --change:#d79a1e; --after:#1f5f68;
+      --next-t:#b9a9f0; --change-t:#f0bd55; --after-t:#7fd0d9; --bad:#ff8a80;
+      --ok:#7fd0a5; --ok-soft:#1c3529; --accent:#7db4ee;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg);color:var(--fg);line-height:1.35;font-variant-numeric:tabular-nums}
+  button{font-family:inherit;color:inherit;cursor:pointer}
+  button:focus-visible,input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  input{width:62px;height:40px;padding:0 4px;font:600 17px/1 inherit;font-family:inherit;text-align:center;
+    font-variant-numeric:tabular-nums;border:1px solid var(--edge);border-radius:6px;background:var(--card);color:var(--fg);
+    appearance:textfield;-moz-appearance:textfield}
+  input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:12px 16px}
+  h1{font-size:18px;margin:0}
+  .swap{margin-left:auto;padding:8px 12px;font-size:13px;border:1px solid var(--edge);border-radius:6px;
+    background:var(--card);color:var(--fg);text-decoration:none;white-space:nowrap}
+  .swap:hover{border-color:var(--fg)}
+  main{max-width:640px;margin:0 auto;padding:0 12px 24px}
+  .lead{margin:0 0 10px;font-size:14px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}
+  th,td{padding:7px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+  tbody:last-child>tr:last-child>*{border-bottom:0}
+  td input{vertical-align:middle}
+  thead th{font-size:12px;color:var(--muted);text-align:right;padding-top:10px}
+  tbody th{text-align:left;font-size:16px}
+  thead th:first-child{text-align:left}
+  td{text-align:right;font-size:14px;color:var(--muted)}
+  td small{font-size:12px}
+  .u{display:inline-block;width:1em;text-align:left}
+  input.s{width:72px}
+  input.m{width:128px;height:46px;font-size:22px;background:var(--ok-soft);color:var(--ok)}
+  input.m.src{background:var(--card);color:var(--fg);border:2px solid var(--accent)}
+  .matnote{min-height:22px;margin:0 0 10px;font-size:15px;font-weight:600;color:var(--accent)}
+  @media (max-width:480px){
+    main{padding:0 8px 20px} th,td{padding:6px} tbody th{font-size:14px} td small{display:block}
+    input.s{width:58px} input.m{width:104px;font-size:19px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>材料の計算</h1>
+  <a class="swap" href="index.html">時刻の計算に切り替え</a>
+</header>
+<main>
+  <p class="lead">「必要な数」はどの欄に入れても、残りが計算されます</p>
+  <div class="matnote" id="m-note" aria-live="polite"></div>
+  <table>
+    <thead><tr><th>材料</th><th>ダンボール<br>1つあたり</th><th>必要な数</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">製品</th><td><input type="number" min="0" step="any" inputmode="decimal" id="r-per" class="s" aria-label="製品 ダンボール1つあたりの個数"> 個</td><td><input type="number" min="0" step="any" inputmode="decimal" id="m-n" class="m" aria-label="製品 必要な数"> 個</td></tr>
+      <tr><th scope="row">ダンボール</th><td></td><td><input type="number" min="0" step="any" inputmode="decimal" id="m-box" class="m" aria-label="ダンボール 必要な数"> 個</td></tr>
+    </tbody>
+    <tbody id="items"></tbody>
+    <tbody>
+      <tr><th scope="row">原料</th><td><small>製品1個に </small><input type="number" min="0" step="any" inputmode="decimal" id="r-raw" class="s" aria-label="原料 製品1個あたりのグラム数"> <span class="u">g</span></td><td><input type="number" min="0" step="any" inputmode="decimal" id="m-raw" class="m" aria-label="原料 必要なグラム数"> <span class="u">g</span></td></tr>
+    </tbody>
+  </table>
+</main>
+<script>
+// ---- 材料の計算：最後に入力した欄を基準に、残りを計算する ----
+(function(){
+  var KEY = 'tescal-material', state = {src:'n', value:'200', rule:{per:'5', raw:'1680'}};
+  // ダンボール1つあたりの枚数で決まる材料。[id, 名前, 初期の枚数]　増やすときはここに足す
+  var ITEMS = [
+    ['case','箱','1'],
+    ['bottom','仕切り(底)',''], ['vert','仕切り(縦)',''], ['top','仕切り(上)',''],
+    ['bag','専用袋',''], ['mirror','ミラーマット',''], ['pef','ペフ','']
+  ];
+  var IDS = ITEMS.map(function(it){ return it[0]; });
+  var OUT = ['n','box'].concat(IDS, 'raw'), RULE = ['per'].concat(IDS, 'raw');
+  ITEMS.forEach(function(it){ state.rule[it[0]] = it[2]; });
+  try{
+    var saved = JSON.parse(localStorage.getItem(KEY));
+    if(saved){
+      Object.assign(state.rule, saved.rule);
+      // 最後に入力した欄が今はもう無い材料なら、製品の初期値から始める
+      if(OUT.indexOf(saved.src) >= 0){ state.src = saved.src; state.value = saved.value; }
+    }
+  }catch(err){}
+
+  function $(id){ return document.getElementById(id); }
+  var NUM = '<input type="number" min="0" step="any" inputmode="decimal" placeholder="–" ';
+  $('items').innerHTML = ITEMS.map(function(it){
+    return '<tr><th scope="row">' + it[1] + '</th>'
+      + '<td>' + NUM + 'id="r-' + it[0] + '" class="s" aria-label="' + it[1] + ' ダンボール1つあたりの枚数"> 枚</td>'
+      + '<td>' + NUM + 'id="m-' + it[0] + '" class="m" aria-label="' + it[1] + ' 必要な枚数"> 枚</td></tr>';
+  }).join('');
+  function pos(v){ v = parseFloat(v); return isFinite(v) && v > 0 ? v : 0; }
+  function floor(x){ return Math.floor(x + 1e-9); }
+  function ceil(x){ return Math.ceil(x - 1e-9); }
+  function tidy(x){ return Math.round(x * 100) / 100; }
+  function show(x){ return tidy(x).toLocaleString('ja-JP'); }
+
+  function calc(){
+    var R = state.rule, v = pos(state.value), src = state.src, note = [];
+    var per = pos(R.per), each = IDS.indexOf(src) >= 0 ? pos(R[src]) : 1;   // each: ダンボール1つあたりの枚数
+    var one = pos(R.raw);   // 製品1個の原料(g)
+    var need = per && each && (src !== 'raw' || one);
+    var n = 0, box = 0;
+
+    if(!need) note.push('「あたり」の数字を入れると計算できます');
+    else {
+      if(src === 'n')        n = ceil(v);
+      else if(src === 'raw') n = floor(v / one);
+      else                   n = floor(v / each) * per;
+      box = ceil(n / per);
+    }
+    var res = {n:n, box:box, raw:n * one};
+    IDS.forEach(function(id){ res[id] = pos(R[id]) ? box * pos(R[id]) : ''; });   // 枚数が未入力の材料は空欄
+
+    if(need && src !== 'n'){
+      var left = tidy(v - res[src]), unit = {box:'個', raw:'g'}[src] || '枚';
+      if(v && !n) note.push(src === 'raw' ? '製品1個分（' + show(one) + ' g）に足りません' : 'ダンボール1つ分に足りません');
+      else if(left > 0) note.push('余り ' + show(left) + ' ' + unit);
+    }
+    if(box && n < box * per) note.push('最後のダンボールは ' + show(n - (box - 1) * per) + ' 個入り');
+
+    OUT.forEach(function(id){
+      if(id !== src) $('m-' + id).value = res[id] === '' ? '' : tidy(res[id]);
+      $('m-' + id).classList.toggle('src', id === src);
+    });
+    $('m-note').textContent = note.join('　／　');
+  }
+  function update(){
+    calc();
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(err){}
+  }
+
+  OUT.forEach(function(id){
+    $('m-' + id).addEventListener('input', function(){ state.src = id; state.value = this.value; update(); });
+  });
+  RULE.forEach(function(id){
+    $('r-' + id).value = state.rule[id];
+    $('r-' + id).addEventListener('input', function(){ state.rule[id] = this.value; update(); });
+  });
+  $('m-' + state.src).value = state.value;
+  calc();
+})();
+
+// ---- 数字の欄はタップすると空になる。何も打たずに離れたら元の値に戻す ----
+(function(){
+  var before = '', typed = false;
+  function isNum(el){ return el.tagName === 'INPUT' && el.type === 'number'; }
+  document.addEventListener('focusin', function(ev){
+    if(!isNum(ev.target)) return;
+    before = ev.target.value; typed = false;
+    ev.target.value = '';   // 表示だけ消す（計算と保存は打ち始めるまで元の値のまま）
+  });
+  document.addEventListener('input', function(){ typed = true; });
+  document.addEventListener('focusout', function(ev){
+    var el = ev.target;
+    if(!isNum(el) || el.value !== '') return;
+    el.value = before;
+    if(typed) el.dispatchEvent(new Event('input', {bubbles:true}));   // 打ってから全部消した場合は計算も戻す
+  });
+})();
+</script>
+</body>
+</html>

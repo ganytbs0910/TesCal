@@ -33,6 +33,11 @@
   thead th{position:sticky;top:0;z-index:2;font-size:12px;font-weight:500;color:var(--muted);background:var(--bg);box-shadow:0 -3px 0 var(--bg)}
   .name{position:sticky;left:0;z-index:1;font-size:16px;font-weight:650;padding:8px 10px;border-right:1px solid var(--line);box-shadow:-3px 0 0 var(--card)}
   thead .name{z-index:3;box-shadow:-3px -3px 0 var(--bg)}
+  .next td{height:55px}
+  .cap{font-size:11px;color:var(--muted);margin-bottom:3px}
+  .cell .cap{margin:0}
+  .ref{font-size:16px}
+  tr:has(+ .next) td{border-bottom-style:dashed}
   .g{border-left:1px solid var(--line);padding-left:8px}
   .cell{display:flex;align-items:center;justify-content:center;gap:5px}
   .op{color:var(--muted);font-size:14px}
@@ -77,9 +82,9 @@
 <script>
 (function(){
   var COUNT = 14, KEY = 'tescal-tabs';
-  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8'};
-  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8'};
-  var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間'};
+  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:''};
+  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:''};
+  var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間', p:'予定数の残り数'};
   var IDS = Object.keys(INITIAL), data = {};
 
   function fmt(n){ return Math.round(n).toLocaleString('ja-JP'); }
@@ -117,7 +122,7 @@
 
   function addRow(name){
     var tr = document.createElement('tr');
-    tr.innerHTML = '<th class="name" scope="row">' + name + '</th>'
+    tr.innerHTML = '<th class="name" scope="rowgroup" rowspan="2">' + name + '</th>'
       + '<td>' + field(name,'b','(') + '</td><td>' + field(name,'c','−',')') + '</td>'
       + '<td>' + field(name,'d','×') + '</td><td>' + field(name,'f','÷') + '</td>'
       + '<td>' + field(name,'e','×') + '</td><td>' + answer('dur','') + '</td>'
@@ -128,8 +133,19 @@
       + '<td class="g">' + field(name,'h') + '</td><td>' + answer('hqty','main') + '</td>'
       + '<td><button type="button" aria-label="' + name + 'をリセット">リセット</button></td>';
 
-    function input(id){ return tr.querySelector('[data-id="' + id + '"]'); }
-    function out(id){ return tr.querySelector('[data-out="' + id + '"]'); }
+    // 続きの式：予定数の残り数 × サイクル ÷ 3600 → までもつ に足して予定終了時刻
+    var next = document.createElement('tr');
+    next.className = 'next';
+    next.innerHTML = '<td colspan="3"><div class="cell"><span class="cap">予定数の残り数</span>' + field(name,'p') + '</div></td>'
+      + '<td colspan="2"><div class="cell"><span class="op">×</span><span class="ref" data-out="pe"></span><span class="op">÷ 3600</span></div></td>'
+      + '<td><div class="cap">完成までの時間</div>' + answer('pdur','') + '</td>'
+      + '<td class="g"><div class="cap">までもつ</div><div class="cell"><span class="ref" data-out="pclock"></span><span class="op">＋</span></div></td>'
+      + '<td><div class="cap">予定終了時刻</div>' + answer('pend','main') + '<div class="real" data-out="preal"></div></td>'
+      + '<td class="g" colspan="3"></td><td class="g" colspan="3"></td>';
+
+    function find(q){ return tr.querySelector(q) || next.querySelector(q); }
+    function input(id){ return find('[data-id="' + id + '"]'); }
+    function out(id){ return find('[data-out="' + id + '"]'); }
     function num(id){ var v = parseFloat(data[name][id]); return isFinite(v) ? v : 0; }
 
     function calc(){
@@ -147,6 +163,15 @@
       out('rest').classList.toggle('over', rest < 0);
       out('qty').textContent   = fmt(e ? (en * 60 - st * 60 - sec) / e * f : 0) + ' 個';
       out('hqty').textContent  = fmt(e ? num('h') * 3600 / e * f : 0) + ' 個';
+
+      // 下の段：残り数が未入力なら「–」
+      var on = num('p') > 0 && e > 0;
+      var pdur = Math.ceil(num('p') * e / 60 - 1e-9), pend = end + pdur;
+      out('pe').textContent     = e;
+      out('pclock').textContent = toClock(end);
+      out('pdur').textContent   = on ? toClock(pdur) : '–';
+      out('pend').textContent   = on ? toClock(pend) : '–';
+      out('preal').textContent  = on ? toReal(pend) : '';
     }
     function fill(){
       IDS.forEach(function(id){ input(id).value = data[name][id]; });
@@ -161,7 +186,9 @@
       fill(); save(); input('b').focus();
     });
 
-    document.getElementById('rows').appendChild(tr);
+    var rows = document.getElementById('rows');
+    rows.appendChild(tr);
+    rows.appendChild(next);
     fill();
   }
 

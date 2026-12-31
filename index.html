@@ -4,82 +4,271 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>時刻 計算ツール</title>
-<meta name="theme-color" content="#c96442">
+<meta name="theme-color" content="#e9edf1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="時刻計算">
 <meta name="description" content="現場の残数から終了時間・残り時間・翌日作る個数を計算するツール">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c96442'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>時</text></svg>">
+<script>
+  // 前回「最初の画面」を選んでいたら、そちらを開く
+  try{ if(localStorage.getItem('tescal-ui') === 'classic') location.replace('classic.html'); }catch(err){}
+  // 「戻る」で古い内容のまま表示されると、別画面での入力を上書きするため読み直す
+  addEventListener('pageshow', function(ev){ if(ev.persisted) location.reload(); });
+</script>
 <style>
+  /* 色は「何の時間か」を表す。タイムラインの帯と入力パネルの見出しで同じ色を使う */
   :root{
-    --bg:#f7f7f5; --card:#fff; --fg:#1a1a19; --muted:#6b6b66;
-    --line:#e3e3df; --accent:#c96442; --accent-soft:#f5ece8;
-    --ok:#3d7a5a; --ok-soft:#e9f2ed;
+    --bg:#e9edf1; --card:#fff; --fg:#17212b; --muted:#5a6875; --line:#d5dce3; --edge:#a9b5c0; --pick:#e4eefa;
+    --label:#1f64ad; --next:#cfc6ec; --plan:#1f7a4d; --change:#f0b429; --after:#a9dbe0;
+    --next-t:#5b45a5; --change-t:#8a5a00; --after-t:#0d6b76; --bad:#c22f2f;
+    --ok:var(--plan); --ok-soft:#e2f1e9; --accent:var(--label);
   }
   @media (prefers-color-scheme: dark){
-    :root{ --bg:#1c1c1a; --card:#262624; --fg:#f0efec; --muted:#a3a29d;
-           --line:#3a3a37; --accent:#e08d6f; --accent-soft:#33251f;
-           --ok:#7fbf9c; --ok-soft:#1f2f27; }
+    :root{
+      --bg:#11171d; --card:#1b232b; --fg:#ecf1f5; --muted:#9dabb8; --line:#2e3944; --edge:#566573; --pick:#22344a;
+      --label:#3d82cc; --next:#4a3f78; --plan:#2f8f60; --change:#d79a1e; --after:#1f5f68;
+      --next-t:#b9a9f0; --change-t:#f0bd55; --after-t:#7fd0d9; --bad:#ff8a80;
+      --ok:#7fd0a5; --ok-soft:#1c3529; --accent:#7db4ee;
+    }
   }
   *{box-sizing:border-box}
-  body{
-    margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column;
-    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
-    background:var(--bg); color:var(--fg); line-height:1.3;
-  }
-  h1{font-size:17px;margin:0;padding:12px 14px;font-weight:650}
-  .scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line)}
-  table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
-  th,td{padding:8px 4px;text-align:center;white-space:nowrap;background:var(--card);border-bottom:1px solid var(--line)}
-  thead th{position:sticky;top:0;z-index:2;font-size:12px;font-weight:500;color:var(--muted);background:var(--bg);box-shadow:0 -3px 0 var(--bg)}
-  .name{position:sticky;left:0;z-index:1;font-size:16px;font-weight:650;padding:8px 10px;border-right:1px solid var(--line);box-shadow:-3px 0 0 var(--card)}
-  thead .name{z-index:3;box-shadow:-3px -3px 0 var(--bg)}
-  .next td{height:55px}
-  .cap{font-size:11px;color:var(--muted);margin-bottom:3px}
-  .cell .cap{margin:0}
-  .ref{font-size:16px}
-  .pair{display:flex;justify-content:center;gap:5px}
-  tr:has(+ .next) td{border-bottom-style:dashed}
-  .g{border-left:1px solid var(--line);padding-left:8px}
-  .cell{display:flex;align-items:center;justify-content:center;gap:5px}
-  .op{color:var(--muted);font-size:14px}
-  input{
-    width:62px;height:38px;padding:0 4px;font-size:16px;text-align:center;
-    font-family:inherit;font-variant-numeric:tabular-nums;
-    border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);
-    appearance:textfield;-moz-appearance:textfield;
-  }
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg);color:var(--fg);line-height:1.35;font-variant-numeric:tabular-nums}
+  button{font-family:inherit;color:inherit;cursor:pointer}
+  button:focus-visible,input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  input{width:62px;height:40px;padding:0 4px;font:600 17px/1 inherit;font-family:inherit;text-align:center;
+    font-variant-numeric:tabular-nums;border:1px solid var(--edge);border-radius:6px;background:var(--card);color:var(--fg);
+    appearance:textfield;-moz-appearance:textfield}
   input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   input::-webkit-calendar-picker-indicator{display:none}
-  input.s{width:44px}
-  input[type=time]{width:72px}
-  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
-  .ans{font-size:19px;font-weight:650;padding:6px 8px;border-radius:8px;background:var(--ok-soft);color:var(--ok)}
-  .ans.main{background:var(--accent-soft);color:var(--accent)}
-  .ans.over{color:var(--accent)}
-  .real{font-size:11px;color:var(--accent);margin-top:3px}
-  .real:empty{display:none}
-  button{
-    padding:7px 9px;font-size:12px;font-family:inherit;border-radius:8px;
-    border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;
+
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:12px 16px}
+  h1{font-size:18px;margin:0}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px}
+  .c-label{background:var(--label);color:#fff} .c-next{background:var(--next);color:var(--fg)}
+  .c-plan{background:var(--plan);color:#fff}   .c-after{background:var(--after);color:var(--fg)}
+  .c-change{background:repeating-linear-gradient(135deg,var(--change) 0 5px,transparent 5px 8px) var(--card)}
+
+  .swap{margin-left:auto;padding:8px 12px;font-size:13px;border:1px solid var(--edge);border-radius:6px;
+    background:var(--card);color:var(--fg);text-decoration:none;white-space:nowrap}
+  .swap:hover{border-color:var(--fg)}
+  main{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,10fr);gap:12px;padding:0 16px 16px;align-items:start}
+  .board,.detail{background:var(--card);border-radius:10px}
+
+  /* 左：全台の一覧 */
+  .board{overflow:hidden}
+  .row,.axis{display:grid;grid-template-columns:48px minmax(0,1fr) 78px 80px 74px;align-items:center;width:100%}
+  .axis{height:42px;font-size:11px;color:var(--muted);text-align:right;border-bottom:1px solid var(--line);padding-right:12px}
+  .ticks{position:relative;height:100%}
+  .ticks span{position:absolute;bottom:5px;transform:translateX(-50%);white-space:nowrap;font-size:12px}
+  .ticks .now{top:3px;bottom:auto;color:var(--bad);font-weight:700}
+  .row{height:46px;padding:0 12px 0 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:right;font-size:15px}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:var(--bg)}
+  .row[aria-current=true]{background:var(--pick);box-shadow:inset 5px 0 0 var(--accent)}
+  .row b{font-size:17px;text-align:center}
+  .row .v{font-weight:650;white-space:nowrap}
+  .row .t-label{color:var(--accent)} .row .t-plan{color:var(--ok)} .row .t-next{color:var(--next-t)}
+  .row.idle b,.row.idle .v{color:var(--muted);font-weight:400}
+  .track{position:relative;height:100%;overflow:hidden;
+    background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px var(--grid,100%))}
+  .seg{position:absolute;top:9px;bottom:9px;display:flex;align-items:center;padding-left:6px;overflow:hidden;
+    white-space:nowrap;font-size:12px;font-weight:600;border-right:1px solid var(--card)}
+  .mark{position:absolute;top:3px;bottom:3px;width:3px;margin-left:-1px;background:var(--fg)}
+  .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad)}
+  .none{position:absolute;inset:0;display:flex;align-items:center;padding-left:10px;font-size:13px;color:var(--muted);background:var(--card)}
+  .row[aria-current=true] .none,.row:hover .none{background:transparent}
+
+  /* 右：選んだ台の入力と答え */
+  .detail{position:sticky;top:12px}
+  .dhead{display:flex;align-items:center;gap:8px;padding:10px 14px}
+  .dhead h2{font-size:26px;line-height:1;margin:0 auto 0 0}
+  .dhead button{height:36px;padding:0 12px;font-size:13px;border-radius:6px;border:1px solid var(--edge);background:var(--card)}
+  .dhead button:hover{background:var(--bg)}
+  .back{display:none}
+  .step{border-top:1px solid var(--line);padding:9px 14px 11px}
+  .step h3{font-size:14px;margin:0 0 5px;display:flex;align-items:center;gap:8px}
+  .step h3 i{width:18px;height:12px;border-radius:2px}
+  .line{display:flex;align-items:flex-end;gap:6px}
+  .line + .line{margin-top:8px}
+  .f{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);white-space:nowrap}
+  .f>span,.f>div{height:40px;display:flex;align-items:center;gap:4px;font-size:17px;font-weight:600;color:var(--fg)}
+  .f small{font-size:13px;font-weight:400}
+  .f input.s{width:46px} .f input[type=time]{width:74px}
+  .o{height:40px;display:flex;align-items:center;font-size:14px;color:var(--muted);white-space:nowrap}
+  .big{margin-left:auto;text-align:right;font-size:12px;color:var(--muted);white-space:nowrap}
+  .big strong{display:block;font-size:30px;line-height:40px;font-weight:750;color:var(--c)}
+  .big em{font-style:normal;font-size:13px;font-weight:700;color:var(--c);margin-right:8px}
+  .big em:empty{display:none}
+  .f p{margin:0}
+  .f em{font-style:normal;font-size:11px;font-weight:600}
+  .f em:empty{display:none}
+  .f>.stack{flex-direction:column;gap:0;justify-content:center;line-height:1.2}
+  .off{color:var(--muted)!important;font-weight:400!important}
+  .over{color:var(--bad)!important}
+  .mat{margin:0 16px 20px;padding:12px 14px;background:var(--card);border-radius:10px}
+  .mat h2{font-size:15px;margin:0 0 8px}
+  .mat h2 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
+  .flow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px}
+  .flow label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  .cell{display:flex;align-items:center;gap:5px}
+  .op,.flow .eq{color:var(--muted);font-size:14px}
+  .flow .eq{height:42px;line-height:42px}
+  .flow input{width:84px;height:42px;font-size:19px;background:var(--ok-soft);color:var(--ok)}
+  .flow input.w{width:120px}
+  .flow input.src{background:var(--card);color:var(--fg);border:2px solid var(--accent)}
+  .rule{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--muted)}
+  .rule label{display:flex;align-items:center;gap:5px}
+  .rule input{height:34px;font-size:15px}
+  .rule input.s{width:46px}
+  .matnote{font-size:13px;color:var(--accent);margin-top:8px}
+  .matnote:empty{display:none}
+
+  @media (min-width:601px){
+    .detail input{width:80px;height:46px;font-size:20px}
+    .f input.s{width:60px} .f input[type=time]{width:92px}
+    .f{font-size:12px} .f>span,.f>div{height:46px;font-size:20px} .f small{font-size:14px}
+    .o{height:46px;font-size:16px}
+    .line{gap:8px}
+    .big{font-size:13px} .big strong{font-size:35px;line-height:46px} .big em{font-size:15px}
+    .step{padding:9px 18px 11px} .step h3{font-size:15px} .dhead{padding:10px 18px}
   }
-  button:hover{color:var(--fg);border-color:var(--muted)}
+
+  /* 狭い画面：一覧 → 台を押すと入力画面が開く */
+  @media (max-width:1140px){
+    main{display:block}
+    .detail{display:none;position:static}
+    .open .board,.open header,.open .mat{display:none}
+    .open .detail{display:block}
+    .open main{padding-top:12px}
+    .back{display:block}
+  }
+  @media (max-width:600px){
+    header{padding:12px} main{padding:0 8px 12px}
+    .axis{grid-template-columns:44px minmax(0,1fr)}
+    .axis>span{display:none} .ticks{grid-column:2}
+    .row{grid-template-columns:44px repeat(3,minmax(0,1fr));grid-template-rows:30px 30px;height:68px;padding-right:8px;align-content:center}
+    .axis{padding-right:8px}
+    .row b{grid-row:1/3}
+    .row .track{grid-column:2/5;grid-row:2;height:30px}
+    .row .v{grid-row:1;font-size:14px}
+    .row .v::before{content:attr(data-s);font-size:10px;font-weight:400;color:var(--muted);margin-right:3px}
+    .seg{top:3px;bottom:3px;font-size:11px} .mark{top:0;bottom:0}
+    .step,.dhead{padding-left:10px;padding-right:10px}
+    .line{gap:4px;flex-wrap:wrap} .first{flex-wrap:nowrap}
+    .first .f{flex:1 1 0;min-width:0;white-space:normal;text-align:center;line-height:1.15}
+    .first .f input{width:100%}
+    .first .f:last-child{flex-grow:1.4}
+    .big strong{font-size:25px}
+    .f>span,.f>div{font-size:15px}
+    .o{font-size:12px}
+    .f input[type=time]{width:66px}
+    .f input{font-size:16px} .f input.s{width:40px}
+  }
 </style>
 </head>
 <body>
-<h1>時刻 計算ツール</h1>
-<div class="scroll">
-  <table>
-    <thead><tr>
-      <th class="name"></th>
-      <th>現場の数</th><th>消費量</th><th>入数</th><th>取り数</th><th>サイクル（秒）</th><th>残り時間</th>
-      <th class="g">見た時間</th><th>ラベルの<br>終わる時間</th>
-      <th class="g">朝の時刻</th><th>朝まで</th><th>次のラベル個数</th>
-      <th class="g">時間</th><th>作れる個数</th><th></th>
-    </tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
-</div>
+<header>
+  <h1>時刻 計算ツール</h1>
+  <div class="legend">
+    <span><i class="c-label"></i>今のラベル</span><span><i class="c-next"></i>次のラベル</span>
+    <span><i class="c-plan"></i>予定数</span><span><i class="c-change"></i>切り替え</span>
+    <span><i class="c-after"></i>切り替え後</span><span><i style="width:3px;background:var(--fg)"></i>朝の時刻</span>
+  </div>
+  <a class="swap" href="classic.html" onclick="try{localStorage.setItem('tescal-ui','classic')}catch(e){}">最初の画面に切り替え</a>
+</header>
+<main>
+  <div class="board" id="board">
+    <div class="axis"><span></span><div class="ticks" id="ticks"></div>
+      <span>ラベルの<br>終わる時間</span><span>予定<br>完成時刻</span><span>次の<br>ラベル個数</span></div>
+  </div>
+  <section class="detail" id="detail" aria-labelledby="who">
+    <div class="dhead">
+      <button type="button" class="back" id="back">‹ 一覧</button>
+      <h2 id="who"></h2>
+      <button type="button" id="prev"></button><button type="button" id="next"></button>
+      <button type="button" id="reset">リセット</button>
+    </div>
 
+    <div class="step" style="--c:var(--accent)">
+      <h3><i class="c-label"></i>今のラベルはいつ終わる？</h3>
+      <div class="line first">
+        <span class="o">(</span><label class="f">現場の数<input data-id="b"></label>
+        <span class="o">−</span><label class="f">消費量<input data-id="c"></label>
+        <span class="o">) ×</span><label class="f">入数<input data-id="d" class="s"></label>
+        <span class="o">÷</span><label class="f">取り数<input data-id="f" class="s"></label>
+        <span class="o">×</span><label class="f">サイクル（秒）<input data-id="e"></label>
+      </div>
+      <div class="line">
+        <div class="f">残り時間<span data-out="dur"></span></div>
+        <span class="o">＋</span><label class="f">見た時間<input data-id="t"></label><span class="o">＝</span>
+        <div class="big">ラベルの終わる時間<strong><em data-out="real"></em><span data-out="clock"></span></strong></div>
+      </div>
+    </div>
+
+    <div class="step" style="--c:var(--next-t)">
+      <h3><i class="c-next"></i>朝まで続けると、次のラベルは何個？</h3>
+      <div class="line">
+        <label class="f">朝の時刻<input data-id="tend"></label>
+        <span class="o">＝</span><div class="f">朝まで<span data-out="rest"></span></div><span class="o">＝</span>
+        <div class="big">次のラベル個数<strong data-out="qty"></strong></div>
+      </div>
+    </div>
+
+    <div class="step" style="--c:var(--ok)">
+      <h3><i class="c-plan"></i>予定数はいつ完成する？</h3>
+      <div class="line">
+        <label class="f">予定数の残り数<input data-id="p"></label>
+        <span class="o">×&nbsp;<span data-out="pe"></span>&nbsp;÷ 3600 ＝</span>
+        <div class="f">完成までの時間<span data-out="pdur"></span></div>
+        <div class="big">予定完成時刻<strong><em data-out="preal"></em><span data-out="pend"></span></strong></div>
+      </div>
+    </div>
+
+    <div class="step" style="--c:var(--after-t)">
+      <h3><i class="c-change"></i>切り替えたあと、朝までに何サイクル？</h3>
+      <div class="line">
+        <div class="f">切り替え時間<div><input data-id="sh" class="s"><small>時間</small><input data-id="sm" class="s"><small>分</small></div></div>
+        <span class="o">＝</span>
+        <div class="f"><span class="stack"><span data-out="pn"></span><em data-out="pnreal"></em></span></div>
+        <div class="f"><p data-out="pto"></p><span data-out="prest"></span></div>
+        <div class="big">サイクル数<strong data-out="pcyc"></strong></div>
+      </div>
+    </div>
+
+    <div class="step" style="--c:var(--fg)">
+      <h3>この時間で何個作れる？</h3>
+      <div class="line">
+        <label class="f">時間<input data-id="h" class="s"></label><span class="o">時間で ＝</span>
+        <div class="big">作れる個数<strong data-out="hqty"></strong></div>
+      </div>
+    </div>
+  </section>
+</main>
+<section class="mat">
+  <h2>材料の計算<small>どの欄に入れても、残りが計算されます</small></h2>
+  <div class="flow">
+    <label>製品<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-n"><span class="op">個</span></span></label>
+    <span class="eq">＝</span>
+    <label>ダンボール<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-box"><span class="op">個</span></span></label>
+    <span class="eq">＝</span>
+    <label>箱<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-case"><span class="op">枚</span></span></label>
+    <span class="eq">＝</span>
+    <label>仕切り<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-div"><span class="op">枚</span></span></label>
+    <span class="eq">＝</span>
+    <label>原料<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-raw" class="w"><span class="op">g</span></span></label>
+  </div>
+  <div class="rule">
+    <span>ダンボール1つあたり：</span>
+    <label>製品<input type="number" min="0" step="any" inputmode="decimal" id="r-per" class="s">個</label>
+    <label>箱<input type="number" min="0" step="any" inputmode="decimal" id="r-case" class="s">枚</label>
+    <label>仕切り<input type="number" min="0" step="any" inputmode="decimal" id="r-div" class="s">枚</label>
+    <span>製品1個あたり：</span>
+    <label>原料<input type="number" min="0" step="any" inputmode="decimal" id="r-raw">g</label>
+  </div>
+  <div class="matnote" id="m-note" aria-live="polite"></div>
+</section>
 <script>
 (function(){
   var COUNT = 14, KEY = 'tescal-tabs';
@@ -88,7 +277,11 @@
   var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
   var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間', p:'予定数の残り数',
                  sh:'切り替え時間（時間）', sm:'切り替え時間（分）'};
-  var IDS = Object.keys(INITIAL), data = {};
+  var IDS = Object.keys(INITIAL), data = {}, sel = 'S1', rows = {};
+  function $(id){ return document.getElementById(id); }
+  var detail = $('detail');
+  function input(id){ return detail.querySelector('[data-id="' + id + '"]'); }
+  function out(id){ return detail.querySelector('[data-out="' + id + '"]'); }
 
   function fmt(n){ return Math.round(n).toLocaleString('ja-JP'); }
 
@@ -108,116 +301,221 @@
     return (parseInt(p[0],10)||0) * 60 + (parseInt(p[1],10)||0);
   }
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify({data:data})); }catch(err){}
+    try{ localStorage.setItem(KEY, JSON.stringify({data:data, sel:sel})); }catch(err){}
   }
 
-  function field(name, id, before, after){
-    var time = id === 't' || id === 'tend', small = id === 'd' || id === 'f' || id === 'h' || id === 'sh' || id === 'sm';
-    return '<div class="cell">' + (before ? '<span class="op">' + before + '</span>' : '')
-      + '<input data-id="' + id + '" aria-label="' + name + ' ' + LABEL[id] + '" '
-      + (time ? 'type="time"' : 'type="number" step="any" inputmode="decimal"')
-      + (small ? ' class="s"' : '') + '>'
-      + (after ? '<span class="op">' + after + '</span>' : '') + '</div>';
+  // ---- 計算（表示とは切り離す） ----
+  function calc(name){
+    var d = data[name];
+    function num(id){ var v = parseFloat(d[id]); return isFinite(v) ? v : 0; }
+    var e = num('e'), f = num('f') || 1;   // 取り数の0や空欄は1扱い
+    var sec = (num('b') - num('c')) * num('d') / f * e;
+    var st = minutes(d.t), en = minutes(d.tend);
+    if(en <= st) en += 1440;               // 見た時間より前なら翌朝
+
+    // 表示は分単位に切り上げ、個数は秒単位の正確な値から計算
+    var dur = Math.ceil(sec / 60 - 1e-9), end = st + dur;
+    // 予定数の残り数 × サイクル ÷ 3600 → 切り替え → 朝の時刻まで
+    var on = num('p') > 0 && e > 0;
+    var pdur = Math.ceil(num('p') * e / 60 - 1e-9), pend = end + pdur;
+    var pn = pend + Math.ceil(num('sh') * 60 + num('sm')), prest = en - pn;
+    return {
+      e:e, st:st, en:en, dur:dur, end:end, rest:en - end, on:on, pdur:pdur, pend:pend, pn:pn, prest:prest,
+      qty:e ? (en * 60 - st * 60 - sec) / e * f : 0,
+      hqty:e ? num('h') * 3600 / e * f : 0,
+      pcyc:e ? Math.trunc(prest * 60 / e + 1e-9) : 0   // 端数切り捨て
+    };
   }
-  function answer(id, cls){
-    return '<div class="cell"><span class="op">＝</span><span class="ans ' + cls + '" data-out="' + id + '"></span></div>';
+
+  // ---- 右：入力と答え ----
+  function put(id, text, off, over){
+    var el = out(id);
+    el.textContent = off ? '–' : text;
+    el.classList.toggle('off', !!off);
+    el.classList.toggle('over', !off && !!over);
+  }
+  function showDetail(){
+    var r = calc(sel), idle = !(r.e > 0), off = !r.on, hm = data[sel].tend.split(':');
+    put('dur', toClock(r.dur));
+    put('clock', toClock(r.end));
+    out('real').textContent = toReal(r.end);
+    put('rest', toClock(r.rest), false, r.rest < 0);
+    put('qty', fmt(r.qty) + ' 個', false, r.qty < 0);
+    put('hqty', fmt(r.hqty) + ' 個');
+    ['dur','clock','rest','qty','hqty'].forEach(function(id){ out(id).classList.toggle('off', idle); });
+    out('pe').textContent = r.e;
+    put('pdur', toClock(r.pdur), off);
+    put('pend', toClock(r.pend), off);
+    out('preal').textContent = off ? '' : toReal(r.pend);
+    put('pn', toClock(r.pn), off);
+    out('pnreal').textContent = off ? '' : toReal(r.pn);
+    out('pto').textContent = '朝' + (+hm[0] || 0) + (+hm[1] ? ':' + hm[1] : '時') + 'までの時刻';
+    put('prest', toClock(r.prest), off, r.prest < 0);
+    put('pcyc', fmt(r.pcyc), off, r.prest < 0);
   }
 
-  function addRow(name){
-    var tr = document.createElement('tr');
-    tr.innerHTML = '<th class="name" scope="rowgroup" rowspan="2">' + name + '</th>'
-      + '<td>' + field(name,'b','(') + '</td><td>' + field(name,'c','−',')') + '</td>'
-      + '<td>' + field(name,'d','×') + '</td><td>' + field(name,'f','÷') + '</td>'
-      + '<td>' + field(name,'e','×') + '</td><td>' + answer('dur','') + '</td>'
-      + '<td class="g">' + field(name,'t') + '</td>'
-      + '<td>' + answer('clock','') + '<div class="real" data-out="real"></div></td>'
-      + '<td class="g">' + field(name,'tend') + '</td><td>' + answer('rest','') + '</td>'
-      + '<td>' + answer('qty','main') + '</td>'
-      + '<td class="g">' + field(name,'h') + '</td><td>' + answer('hqty','main') + '</td>'
-      + '<td><button type="button" aria-label="' + name + 'をリセット">リセット</button></td>';
+  // ---- 左：全台のタイムライン ----
+  function showBoard(){
+    var all = {}, lo = Infinity, hi = -Infinity;
+    Object.keys(data).forEach(function(n){
+      var r = all[n] = calc(n);
+      if(!(r.e > 0)) return;
+      lo = Math.min(lo, r.st); hi = Math.max(hi, r.en, r.end, r.on ? r.pn : 0);
+    });
+    if(lo === Infinity){ lo = 900; hi = 1920; }
+    lo = Math.floor(lo / 60) * 60;
+    hi = Math.min(Math.ceil(hi / 60) * 60, lo + 2880);   // 長すぎる予定で全体がつぶれないよう48時間まで
+    function x(m){ return Math.max(0, Math.min(100, (m - lo) / (hi - lo) * 100)); }
 
-    // 続きの式：予定数の残り数 × サイクル ÷ 3600 → ラベルの終わる時間 に足して予定完成時刻
-    // さらに切り替え時間を足し、朝の時刻から引いた残り × 3600 ÷ サイクル → サイクル数（端数切り捨て）
-    var next = document.createElement('tr');
-    next.className = 'next';
-    next.innerHTML = '<td colspan="3"><div class="cell"><span class="cap">予定数の残り数</span>' + field(name,'p') + '</div></td>'
-      + '<td colspan="2"><div class="cell"><span class="op">×</span><span class="ref" data-out="pe"></span><span class="op">÷ 3600</span></div></td>'
-      + '<td><div class="cap">完成までの時間</div>' + answer('pdur','') + '</td>'
-      + '<td class="g"><div class="cap">ラベルの<br>終わる時間</div><div class="cell"><span class="ref" data-out="pclock"></span><span class="op">＋</span></div></td>'
-      + '<td><div class="cap">予定完成時刻</div>' + answer('pend','main') + '<div class="real" data-out="preal"></div></td>'
-      + '<td class="g" colspan="2"><div class="cap">切り替え時間</div><div class="cell">' + field(name,'sh','＋','時間') + field(name,'sm','','分') + '</div></td>'
-      + '<td><div class="cap">&nbsp;</div>' + answer('pn','') + '<div class="real" data-out="pnreal"></div></td>'
-      + '<td class="g" colspan="3"><div class="pair"><div><div class="cap"><span data-out="pto"></span>までの時刻</div>' + answer('prest','') + '</div>'
-      + '<div><div class="cap">サイクル数</div><div class="cell"><span class="op">× 3600<br>÷ <span data-out="pe2"></span></span>' + answer('pcyc','main') + '</div></div></div></td>';
+    var hours = (hi - lo) / 60, step = [1,2,3,4,6,12].find(function(s){ return hours / s <= ($('ticks').clientWidth < 360 ? 5 : 8); }), html = '';
+    for(var h = Math.ceil(lo / 60 / step) * step; h * 60 < hi; h += step)
+      if(h * 60 > lo) html += '<span style="left:' + x(h * 60) + '%">' + (h % 24 ? h % 24 + '時' : '<b>翌日0時</b>') + '</span>';
+    var d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    if(now < lo) now += 1440;
+    var hasNow = now >= lo && now <= hi;
+    if(hasNow) html += '<span class="now" style="left:' + Math.max(4, Math.min(96, x(now))) + '%">いま</span>';
+    $('ticks').innerHTML = html;
 
-    function find(q){ return tr.querySelector(q) || next.querySelector(q); }
-    function input(id){ return find('[data-id="' + id + '"]'); }
-    function out(id){ return find('[data-out="' + id + '"]'); }
-    function num(id){ var v = parseFloat(data[name][id]); return isFinite(v) ? v : 0; }
+    Object.keys(rows).forEach(function(n){
+      var r = all[n], el = rows[n], idle = !(r.e > 0), bar = '';
+      function seg(cls, a, b, text){
+        var w = x(b) - x(a);
+        if(b > a && w > 0) bar += '<span class="seg c-' + cls + '" style="left:' + x(a) + '%;width:' + w + '%">' + (w > 13 ? text : '') + '</span>';
+      }
+      if(idle) bar = '<span class="none">未入力</span>';
+      else {
+        seg('label', r.st, r.end, toClock(r.dur));
+        if(r.on){
+          seg('plan', r.end, r.pend, toClock(r.pdur));
+          seg('change', r.pend, r.pn, '');
+          seg('after', r.pn, r.en, fmt(r.pcyc) + ' 回');
+        } else seg('next', r.end, r.en, fmt(r.qty) + ' 個');
+        bar += '<span class="mark" style="left:' + x(r.en) + '%"></span>';
+        if(hasNow) bar += '<span class="nowline" style="left:' + x(now) + '%"></span>';
+      }
+      el.classList.toggle('idle', idle);
+      el.setAttribute('aria-current', n === sel);
+      el.querySelector('.track').style.setProperty('--grid', 100 / hours + '%');
+      el.querySelector('.track').innerHTML = bar;
+      el.querySelector('.t-label').textContent = idle ? '–' : toReal(r.end) || toClock(r.end);
+      el.querySelector('.t-plan').textContent = r.on ? toReal(r.pend) || toClock(r.pend) : '–';
+      el.querySelector('.t-next').textContent = idle ? '–' : fmt(r.qty) + '個';
+    });
+  }
+  function show(){ showDetail(); showBoard(); }
 
-    function calc(){
-      var e = num('e'), f = num('f') || 1;   // 取り数の0や空欄は1扱い
-      var sec = (num('b') - num('c')) * num('d') / f * e;
-      var st = minutes(data[name].t), en = minutes(data[name].tend);
-      if(en <= st) en += 1440;               // 見た時間より前なら翌朝
-
-      // 表示は分単位に切り上げ、個数は秒単位の正確な値から計算
-      var dur = Math.ceil(sec / 60 - 1e-9), end = st + dur, rest = en - end;
-      out('dur').textContent   = toClock(dur);
-      out('clock').textContent = toClock(end);
-      out('real').textContent  = toReal(end);
-      out('rest').textContent  = toClock(rest);
-      out('rest').classList.toggle('over', rest < 0);
-      out('qty').textContent   = fmt(e ? (en * 60 - st * 60 - sec) / e * f : 0) + ' 個';
-      out('hqty').textContent  = fmt(e ? num('h') * 3600 / e * f : 0) + ' 個';
-
-      // 下の段：残り数が未入力なら「–」
-      var on = num('p') > 0 && e > 0;
-      var pdur = Math.ceil(num('p') * e / 60 - 1e-9), pend = end + pdur;
-      out('pe').textContent     = e;
-      out('pe2').textContent    = e;
-      out('pclock').textContent = toClock(end);
-      out('pdur').textContent   = on ? toClock(pdur) : '–';
-      out('pend').textContent   = on ? toClock(pend) : '–';
-      out('preal').textContent  = on ? toReal(pend) : '';
-
-      var pn = pend + Math.ceil(num('sh') * 60 + num('sm')), prest = en - pn;
-      var hm = data[name].tend.split(':');
-      out('pto').textContent    = '朝' + (+hm[0] || 0) + (+hm[1] ? ':' + hm[1] : '時');
-      out('pn').textContent     = on ? toClock(pn) : '–';
-      out('pnreal').textContent = on ? toReal(pn) : '';
-      out('prest').textContent  = on ? toClock(prest) : '–';
-      out('prest').classList.toggle('over', on && prest < 0);
-      out('pcyc').textContent   = on ? fmt(Math.trunc(prest * 60 / e + 1e-9)) : '–';
-    }
-    function fill(){
-      IDS.forEach(function(id){ input(id).value = data[name][id]; });
-      calc();
-    }
-
+  function pick(name){
+    sel = name;
+    var i = +name.slice(1), a = 'S' + (i > 1 ? i - 1 : COUNT), b = 'S' + (i < COUNT ? i + 1 : 1);
+    $('who').textContent = name;
+    $('prev').textContent = '‹ ' + a; $('prev').onclick = function(){ pick(a); save(); };
+    $('next').textContent = b + ' ›'; $('next').onclick = function(){ pick(b); save(); };
     IDS.forEach(function(id){
-      input(id).addEventListener('input', function(){ data[name][id] = this.value; calc(); save(); });
+      input(id).value = data[name][id];
+      input(id).setAttribute('aria-label', name + ' ' + LABEL[id]);
     });
-    tr.querySelector('button').addEventListener('click', function(){
-      data[name] = Object.assign({}, RESET);
-      fill(); save(); input('b').focus();
-    });
-
-    var rows = document.getElementById('rows');
-    rows.appendChild(tr);
-    rows.appendChild(next);
-    fill();
+    show();
   }
 
-  var saved = {};
-  try{ saved = (JSON.parse(localStorage.getItem(KEY)) || {}).data || {}; }catch(err){}
+  var saved = {}, last;
+  try{ last = JSON.parse(localStorage.getItem(KEY)) || {}; saved = last.data || {}; }catch(err){ last = {}; }
   for(var i = 1; i <= COUNT; i++){
     var old = saved['S' + i];
     // S2以降で以前の初期値のまま保存されている行は、未入力として0から始める
     if(i > 1 && old && IDS.every(function(id){ return (old[id] || '') === INITIAL[id]; })) old = null;
     data['S' + i] = Object.assign({}, i === 1 ? INITIAL : ZERO, old);
-    addRow('S' + i);
   }
+
+  Object.keys(data).forEach(function(n){
+    var el = rows[n] = document.createElement('button');
+    el.type = 'button'; el.className = 'row';
+    el.innerHTML = '<b>' + n + '</b><span class="track"></span><span class="v t-label" data-s="終"></span>'
+      + '<span class="v t-plan" data-s="完成"></span><span class="v t-next" data-s="次"></span>';
+    el.addEventListener('click', function(){
+      pick(n); save();
+      document.body.classList.add('open');
+      if($('back').offsetParent) scrollTo(0, 0);
+    });
+    $('board').appendChild(el);
+  });
+  IDS.forEach(function(id){
+    var el = input(id);
+    if(id === 't' || id === 'tend') el.type = 'time';
+    else { el.type = 'number'; el.step = 'any'; el.inputMode = 'decimal'; }
+    el.addEventListener('input', function(){ data[sel][id] = this.value; show(); save(); });
+  });
+  $('reset').addEventListener('click', function(){
+    data[sel] = Object.assign({}, RESET);
+    pick(sel); save(); input('b').focus();
+  });
+  $('back').addEventListener('click', function(){
+    document.body.classList.remove('open');
+    rows[sel].scrollIntoView({block:'center'});
+  });
+  pick(data[last.sel] ? last.sel : 'S1');
+  setInterval(showBoard, 60000);   // 「いま」の線を進める
+})();
+
+// ---- 材料の計算：最後に入力した欄を基準に、残りを計算する ----
+(function(){
+  var KEY = 'tescal-material', OUT = ['n','box','case','div','raw'], RULE = ['per','case','div','raw'];
+  var state = {src:'n', value:'200', rule:{per:'5', case:'1', div:'2', raw:'1680'}};
+  try{
+    var saved = JSON.parse(localStorage.getItem(KEY));
+    if(saved && OUT.indexOf(saved.src) >= 0)
+      state = {src:saved.src, value:saved.value, rule:Object.assign(state.rule, saved.rule)};
+  }catch(err){}
+
+  function $(id){ return document.getElementById(id); }
+  function pos(v){ v = parseFloat(v); return isFinite(v) && v > 0 ? v : 0; }
+  function floor(x){ return Math.floor(x + 1e-9); }
+  function ceil(x){ return Math.ceil(x - 1e-9); }
+  function tidy(x){ return Math.round(x * 100) / 100; }
+  function show(x){ return tidy(x).toLocaleString('ja-JP'); }
+
+  function calc(){
+    var R = state.rule, v = pos(state.value), src = state.src, note = [];
+    var per = pos(R.per), pc = pos(R.case), pd = pos(R.div);
+    var one = pos(R.raw);   // 製品1個の原料(g)
+    var need = {n:per, box:per, case:pc && per, div:pd && per, raw:one && per}[src];
+    var n = 0, box = 0;
+
+    if(!need) note.push('「あたり」の数字を入れると計算できます');
+    else {
+      if(src === 'n')        n = ceil(v);
+      else if(src === 'raw') n = floor(v / one);
+      else                   n = floor(src === 'box' ? v : v / (src === 'case' ? pc : pd)) * per;
+      box = ceil(n / per);
+    }
+    var res = {n:n, box:box, case:box * pc, div:box * pd, raw:n * one};
+
+    if(need && src !== 'n'){
+      var left = tidy(v - res[src]), unit = {box:'個', case:'枚', div:'枚', raw:'g'}[src];
+      if(v && !n) note.push(src === 'raw' ? '製品1個分（' + show(one) + ' g）に足りません' : 'ダンボール1つ分に足りません');
+      else if(left > 0) note.push('余り ' + show(left) + ' ' + unit);
+    }
+    if(box && n < box * per) note.push('最後のダンボールは ' + show(n - (box - 1) * per) + ' 個入り');
+
+    OUT.forEach(function(id){
+      if(id !== src) $('m-' + id).value = tidy(res[id]);
+      $('m-' + id).classList.toggle('src', id === src);
+    });
+    $('m-note').textContent = note.join('　／　');
+  }
+  function update(){
+    calc();
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(err){}
+  }
+
+  OUT.forEach(function(id){
+    $('m-' + id).addEventListener('input', function(){ state.src = id; state.value = this.value; update(); });
+  });
+  RULE.forEach(function(id){
+    $('r-' + id).value = state.rule[id];
+    $('r-' + id).addEventListener('input', function(){ state.rule[id] = this.value; update(); });
+  });
+  $('m-' + state.src).value = state.value;
+  calc();
 })();
 </script>
 </body>

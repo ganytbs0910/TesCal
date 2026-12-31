@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>時刻 計算ツール</title>
+<meta name="theme-color" content="#c96442">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="時刻計算">
+<meta name="description" content="現場の残数から終了時間・残り時間・翌日作る個数を計算するツール">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c96442'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>時</text></svg>">
+<script>
+  // 「戻る」で古い内容のまま表示されると、別画面での入力を上書きするため読み直す
+  addEventListener('pageshow', function(ev){ if(ev.persisted) location.reload(); });
+</script>
+<style>
+  :root{
+    --bg:#f7f7f5; --card:#fff; --fg:#1a1a19; --muted:#6b6b66;
+    --line:#e3e3df; --accent:#c96442; --accent-soft:#f5ece8;
+    --ok:#3d7a5a; --ok-soft:#e9f2ed;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1c1c1a; --card:#262624; --fg:#f0efec; --muted:#a3a29d;
+           --line:#3a3a37; --accent:#e08d6f; --accent-soft:#33251f;
+           --ok:#7fbf9c; --ok-soft:#1f2f27; }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg); color:var(--fg); line-height:1.3;
+  }
+  h1{font-size:17px;margin:0;padding:12px 14px;font-weight:650}
+  h1{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .swap{padding:7px 12px;font-size:13px;font-weight:400;border:1px solid var(--line);border-radius:8px;
+    background:var(--card);color:var(--fg);text-decoration:none;white-space:nowrap}
+  .swap:hover{border-color:var(--muted)}
+  .scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line)}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 4px;text-align:center;white-space:nowrap;background:var(--card);border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;z-index:2;font-size:12px;font-weight:500;color:var(--muted);background:var(--bg);box-shadow:0 -3px 0 var(--bg)}
+  .name{position:sticky;left:0;z-index:1;font-size:16px;font-weight:650;padding:8px 10px;border-right:1px solid var(--line);box-shadow:-3px 0 0 var(--card)}
+  thead .name{z-index:3;box-shadow:-3px -3px 0 var(--bg)}
+  .next td{height:55px}
+  .cap{font-size:11px;color:var(--muted);margin-bottom:3px}
+  .cell .cap{margin:0}
+  .ref{font-size:16px}
+  .pair{display:flex;justify-content:center;gap:5px}
+  tr:has(+ .next) td{border-bottom-style:dashed}
+  .g{border-left:1px solid var(--line);padding-left:8px}
+  .cell{display:flex;align-items:center;justify-content:center;gap:5px}
+  .op{color:var(--muted);font-size:14px}
+  input{
+    width:62px;height:38px;padding:0 4px;font-size:16px;text-align:center;
+    font-family:inherit;font-variant-numeric:tabular-nums;
+    border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);
+    appearance:textfield;-moz-appearance:textfield;
+  }
+  input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input::-webkit-calendar-picker-indicator{display:none}
+  input.s{width:44px}
+  input[type=time]{width:72px}
+  input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  .ans{font-size:19px;font-weight:650;padding:6px 8px;border-radius:8px;background:var(--ok-soft);color:var(--ok)}
+  .ans.main{background:var(--accent-soft);color:var(--accent)}
+  .ans.over{color:var(--accent)}
+  .real{font-size:11px;color:var(--accent);margin-top:3px}
+  .real:empty{display:none}
+  button{
+    padding:7px 9px;font-size:12px;font-family:inherit;border-radius:8px;
+    border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;
+  }
+  button:hover{color:var(--fg);border-color:var(--muted)}
+  .mat{padding:0 14px 12px}
+  h2{font-size:14px;margin:0 0 8px;font-weight:650}
+  h2 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
+  .flow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px}
+  .flow label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  .flow .cell{justify-content:flex-start}
+  .flow input{width:84px;font-size:19px;font-weight:650;height:42px;background:var(--ok-soft);color:var(--ok)}
+  .flow input.w{width:120px}
+  .flow input.src{background:var(--card);color:var(--fg);border:2px solid var(--accent)}
+  .flow .eq{height:42px;line-height:42px;color:var(--muted)}
+  .rule{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--muted)}
+  .rule label{display:flex;align-items:center;gap:5px}
+  .rule input{height:32px;font-size:15px;background:var(--card)}
+  .matnote{font-size:12.5px;color:var(--accent);margin-top:8px}
+  .matnote:empty{display:none}
+  @media (max-width:700px){
+    body{height:auto}
+    .scroll{flex:none;max-height:90vh;max-height:90dvh}
+  }
+</style>
+</head>
+<body>
+<h1>時刻 計算ツール<a class="swap" href="index.html" onclick="try{localStorage.setItem('tescal-ui','new')}catch(e){}">新しい画面に切り替え</a></h1>
+<section class="mat">
+  <h2>材料の計算<small>どの欄に入れても、残りが計算されます</small></h2>
+  <div class="flow">
+    <label>製品<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-n"><span class="op">個</span></span></label>
+    <span class="eq">＝</span>
+    <label>ダンボール<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-box"><span class="op">個</span></span></label>
+    <span class="eq">＝</span>
+    <label>箱<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-case"><span class="op">枚</span></span></label>
+    <span class="eq">＝</span>
+    <label>仕切り<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-div"><span class="op">枚</span></span></label>
+    <span class="eq">＝</span>
+    <label>原料<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-raw" class="w"><span class="op">g</span></span></label>
+  </div>
+  <div class="rule">
+    <span>ダンボール1つあたり：</span>
+    <label>製品<input type="number" min="0" step="any" inputmode="decimal" id="r-per" class="s">個</label>
+    <label>箱<input type="number" min="0" step="any" inputmode="decimal" id="r-case" class="s">枚</label>
+    <label>仕切り<input type="number" min="0" step="any" inputmode="decimal" id="r-div" class="s">枚</label>
+    <span>製品1個あたり：</span>
+    <label>原料<input type="number" min="0" step="any" inputmode="decimal" id="r-raw">g</label>
+  </div>
+  <div class="matnote" id="m-note" aria-live="polite"></div>
+</section>
+<div class="scroll">
+  <table>
+    <thead><tr>
+      <th class="name"></th>
+      <th>現場の数</th><th>消費量</th><th>入数</th><th>取り数</th><th>サイクル（秒）</th><th>残り時間</th>
+      <th class="g">見た時間</th><th>ラベルの<br>終わる時間</th>
+      <th class="g">朝の時刻</th><th>朝まで</th><th>次のラベル個数</th>
+      <th class="g">時間</th><th>作れる個数</th><th></th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<script>
+(function(){
+  var COUNT = 14, KEY = 'tescal-tabs';
+  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
+  var ZERO    = {b:'0', c:'0', d:'0', f:'0', e:'0', t:'15:00', tend:'08:00', h:'0', p:'0', sh:'0', sm:'0'};   // S2以降の初期値
+  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
+  var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間', p:'予定数の残り数',
+                 sh:'切り替え時間（時間）', sm:'切り替え時間（分）'};
+  var IDS = Object.keys(INITIAL), data = {};
+
+  function fmt(n){ return Math.round(n).toLocaleString('ja-JP'); }
+
+  // 分 → "21:45"（24時超えもそのまま表示）
+  function toClock(min){
+    var a = Math.abs(min);
+    return (min < 0 ? '−' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2,'0');
+  }
+  // 24時以上なら実際の時刻表記へ
+  function toReal(min){
+    if(min < 1440) return '';
+    var days = Math.floor(min / 1440);
+    return (days === 1 ? '翌日' : days + '日後') + ' ' + toClock(min % 1440);
+  }
+  function minutes(v){
+    var p = (v || '0:0').split(':');
+    return (parseInt(p[0],10)||0) * 60 + (parseInt(p[1],10)||0);
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify({data:data})); }catch(err){}
+  }
+
+  function field(name, id, before, after){
+    var time = id === 't' || id === 'tend', small = id === 'd' || id === 'f' || id === 'h' || id === 'sh' || id === 'sm';
+    return '<div class="cell">' + (before ? '<span class="op">' + before + '</span>' : '')
+      + '<input data-id="' + id + '" aria-label="' + name + ' ' + LABEL[id] + '" '
+      + (time ? 'type="time"' : 'type="number" step="any" inputmode="decimal"')
+      + (small ? ' class="s"' : '') + '>'
+      + (after ? '<span class="op">' + after + '</span>' : '') + '</div>';
+  }
+  function answer(id, cls){
+    return '<div class="cell"><span class="op">＝</span><span class="ans ' + cls + '" data-out="' + id + '"></span></div>';
+  }
+
+  function addRow(name){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<th class="name" scope="rowgroup" rowspan="2">' + name + '</th>'
+      + '<td>' + field(name,'b','(') + '</td><td>' + field(name,'c','−',')') + '</td>'
+      + '<td>' + field(name,'d','×') + '</td><td>' + field(name,'f','÷') + '</td>'
+      + '<td>' + field(name,'e','×') + '</td><td>' + answer('dur','') + '</td>'
+      + '<td class="g">' + field(name,'t') + '</td>'
+      + '<td>' + answer('clock','') + '<div class="real" data-out="real"></div></td>'
+      + '<td class="g">' + field(name,'tend') + '</td><td>' + answer('rest','') + '</td>'
+      + '<td>' + answer('qty','main') + '</td>'
+      + '<td class="g">' + field(name,'h') + '</td><td>' + answer('hqty','main') + '</td>'
+      + '<td><button type="button" aria-label="' + name + 'をリセット">リセット</button></td>';
+
+    // 続きの式：予定数の残り数 × サイクル ÷ 3600 → ラベルの終わる時間 に足して予定完成時刻
+    // さらに切り替え時間を足し、朝の時刻から引いた残り × 3600 ÷ サイクル → サイクル数（端数切り捨て）
+    var next = document.createElement('tr');
+    next.className = 'next';
+    next.innerHTML = '<td colspan="3"><div class="cell"><span class="cap">予定数の残り数</span>' + field(name,'p') + '</div></td>'
+      + '<td colspan="2"><div class="cell"><span class="op">×</span><span class="ref" data-out="pe"></span><span class="op">÷ 3600</span></div></td>'
+      + '<td><div class="cap">完成までの時間</div>' + answer('pdur','') + '</td>'
+      + '<td class="g"><div class="cap">ラベルの<br>終わる時間</div><div class="cell"><span class="ref" data-out="pclock"></span><span class="op">＋</span></div></td>'
+      + '<td><div class="cap">予定完成時刻</div>' + answer('pend','main') + '<div class="real" data-out="preal"></div></td>'
+      + '<td class="g" colspan="2"><div class="cap">切り替え時間</div><div class="cell">' + field(name,'sh','＋','時間') + field(name,'sm','','分') + '</div></td>'
+      + '<td><div class="cap">&nbsp;</div>' + answer('pn','') + '<div class="real" data-out="pnreal"></div></td>'
+      + '<td class="g" colspan="3"><div class="pair"><div><div class="cap"><span data-out="pto"></span>までの時刻</div>' + answer('prest','') + '</div>'
+      + '<div><div class="cap">サイクル数</div><div class="cell"><span class="op">× 3600<br>÷ <span data-out="pe2"></span></span>' + answer('pcyc','main') + '</div></div></div></td>';
+
+    function find(q){ return tr.querySelector(q) || next.querySelector(q); }
+    function input(id){ return find('[data-id="' + id + '"]'); }
+    function out(id){ return find('[data-out="' + id + '"]'); }
+    function num(id){ var v = parseFloat(data[name][id]); return isFinite(v) ? v : 0; }
+
+    function calc(){
+      var e = num('e'), f = num('f') || 1;   // 取り数の0や空欄は1扱い
+      var sec = (num('b') - num('c')) * num('d') / f * e;
+      var st = minutes(data[name].t), en = minutes(data[name].tend);
+      if(en <= st) en += 1440;               // 見た時間より前なら翌朝
+
+      // 表示は分単位に切り上げ、個数は秒単位の正確な値から計算
+      var dur = Math.ceil(sec / 60 - 1e-9), end = st + dur, rest = en - end;
+      out('dur').textContent   = toClock(dur);
+      out('clock').textContent = toClock(end);
+      out('real').textContent  = toReal(end);
+      out('rest').textContent  = toClock(rest);
+      out('rest').classList.toggle('over', rest < 0);
+      out('qty').textContent   = fmt(e ? (en * 60 - st * 60 - sec) / e * f : 0) + ' 個';
+      out('hqty').textContent  = fmt(e ? num('h') * 3600 / e * f : 0) + ' 個';
+
+      // 下の段：残り数が未入力なら「–」
+      var on = num('p') > 0 && e > 0;
+      var pdur = Math.ceil(num('p') * e / 60 - 1e-9), pend = end + pdur;
+      out('pe').textContent     = e;
+      out('pe2').textContent    = e;
+      out('pclock').textContent = toClock(end);
+      out('pdur').textContent   = on ? toClock(pdur) : '–';
+      out('pend').textContent   = on ? toClock(pend) : '–';
+      out('preal').textContent  = on ? toReal(pend) : '';
+
+      var pn = pend + Math.ceil(num('sh') * 60 + num('sm')), prest = en - pn;
+      var hm = data[name].tend.split(':');
+      out('pto').textContent    = '朝' + (+hm[0] || 0) + (+hm[1] ? ':' + hm[1] : '時');
+      out('pn').textContent     = on ? toClock(pn) : '–';
+      out('pnreal').textContent = on ? toReal(pn) : '';
+      out('prest').textContent  = on ? toClock(prest) : '–';
+      out('prest').classList.toggle('over', on && prest < 0);
+      out('pcyc').textContent   = on ? fmt(Math.trunc(prest * 60 / e + 1e-9)) : '–';
+    }
+    function fill(){
+      IDS.forEach(function(id){ input(id).value = data[name][id]; });
+      calc();
+    }
+
+    IDS.forEach(function(id){
+      input(id).addEventListener('input', function(){ data[name][id] = this.value; calc(); save(); });
+    });
+    tr.querySelector('button').addEventListener('click', function(){
+      data[name] = Object.assign({}, RESET);
+      fill(); save(); input('b').focus();
+    });
+
+    var rows = document.getElementById('rows');
+    rows.appendChild(tr);
+    rows.appendChild(next);
+    fill();
+  }
+
+  var saved = {};
+  try{ saved = (JSON.parse(localStorage.getItem(KEY)) || {}).data || {}; }catch(err){}
+  for(var i = 1; i <= COUNT; i++){
+    var old = saved['S' + i];
+    // S2以降で以前の初期値のまま保存されている行は、未入力として0から始める
+    if(i > 1 && old && IDS.every(function(id){ return (old[id] || '') === INITIAL[id]; })) old = null;
+    data['S' + i] = Object.assign({}, i === 1 ? INITIAL : ZERO, old);
+    addRow('S' + i);
+  }
+})();
+
+// ---- 材料の計算：最後に入力した欄を基準に、残りを計算する ----
+(function(){
+  var KEY = 'tescal-material', OUT = ['n','box','case','div','raw'], RULE = ['per','case','div','raw'];
+  var state = {src:'n', value:'200', rule:{per:'5', case:'1', div:'2', raw:'1680'}};
+  try{
+    var saved = JSON.parse(localStorage.getItem(KEY));
+    if(saved && OUT.indexOf(saved.src) >= 0)
+      state = {src:saved.src, value:saved.value, rule:Object.assign(state.rule, saved.rule)};
+  }catch(err){}
+
+  function $(id){ return document.getElementById(id); }
+  function pos(v){ v = parseFloat(v); return isFinite(v) && v > 0 ? v : 0; }
+  function floor(x){ return Math.floor(x + 1e-9); }
+  function ceil(x){ return Math.ceil(x - 1e-9); }
+  function tidy(x){ return Math.round(x * 100) / 100; }
+  function show(x){ return tidy(x).toLocaleString('ja-JP'); }
+
+  function calc(){
+    var R = state.rule, v = pos(state.value), src = state.src, note = [];
+    var per = pos(R.per), pc = pos(R.case), pd = pos(R.div);
+    var one = pos(R.raw);   // 製品1個の原料(g)
+    var need = {n:per, box:per, case:pc && per, div:pd && per, raw:one && per}[src];
+    var n = 0, box = 0;
+
+    if(!need) note.push('「あたり」の数字を入れると計算できます');
+    else {
+      if(src === 'n')        n = ceil(v);
+      else if(src === 'raw') n = floor(v / one);
+      else                   n = floor(src === 'box' ? v : v / (src === 'case' ? pc : pd)) * per;
+      box = ceil(n / per);
+    }
+    var res = {n:n, box:box, case:box * pc, div:box * pd, raw:n * one};
+
+    if(need && src !== 'n'){
+      var left = tidy(v - res[src]), unit = {box:'個', case:'枚', div:'枚', raw:'g'}[src];
+      if(v && !n) note.push(src === 'raw' ? '製品1個分（' + show(one) + ' g）に足りません' : 'ダンボール1つ分に足りません');
+      else if(left > 0) note.push('余り ' + show(left) + ' ' + unit);
+    }
+    if(box && n < box * per) note.push('最後のダンボールは ' + show(n - (box - 1) * per) + ' 個入り');
+
+    OUT.forEach(function(id){
+      if(id !== src) $('m-' + id).value = tidy(res[id]);
+      $('m-' + id).classList.toggle('src', id === src);
+    });
+    $('m-note').textContent = note.join('　／　');
+  }
+  function update(){
+    calc();
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(err){}
+  }
+
+  OUT.forEach(function(id){
+    $('m-' + id).addEventListener('input', function(){ state.src = id; state.value = this.value; update(); });
+  });
+  RULE.forEach(function(id){
+    $('r-' + id).value = state.rule[id];
+    $('r-' + id).addEventListener('input', function(){ state.rule[id] = this.value; update(); });
+  });
+  $('m-' + state.src).value = state.value;
+  calc();
+})();
+</script>
+</body>
+</html>

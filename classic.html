@@ -45,6 +45,7 @@
   .cap{font-size:11px;color:var(--muted);margin-bottom:3px}
   .cell .cap{margin:0}
   .ref{font-size:16px}
+  .last{margin-top:6px}
   .pair{display:flex;justify-content:center;gap:5px}
   tr:has(+ .next) td{border-bottom-style:dashed}
   .g{border-left:1px solid var(--line);padding-left:8px}
@@ -133,11 +134,11 @@
 <script>
 (function(){
   var COUNT = 14, KEY = 'tescal-tabs';
-  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
-  var ZERO    = {b:'0', c:'0', d:'0', f:'0', e:'0', t:'15:00', tend:'08:00', h:'0', p:'0', sh:'0', sm:'0'};   // S2以降の初期値
-  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
+  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:'', f2:''};
+  var ZERO    = {b:'0', c:'0', d:'0', f:'0', e:'0', t:'15:00', tend:'08:00', h:'0', p:'0', sh:'0', sm:'0', f2:'0'};   // S2以降の初期値
+  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:'', f2:''};
   var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間', p:'予定数の残り数',
-                 sh:'切り替え時間（時間）', sm:'切り替え時間（分）'};
+                 sh:'切り替え時間（時間）', sm:'切り替え時間（分）', f2:'切り替え後の取り数'};
   var IDS = Object.keys(INITIAL), data = {};
 
   function fmt(n){ return Math.round(n).toLocaleString('ja-JP'); }
@@ -162,7 +163,7 @@
   }
 
   function field(name, id, before, after){
-    var time = id === 't' || id === 'tend', small = id === 'd' || id === 'f' || id === 'h' || id === 'sh' || id === 'sm';
+    var time = id === 't' || id === 'tend', small = id === 'd' || id === 'f' || id === 'h' || id === 'sh' || id === 'sm' || id === 'f2';
     return '<div class="cell">' + (before ? '<span class="op">' + before + '</span>' : '')
       + '<input data-id="' + id + '" aria-label="' + name + ' ' + LABEL[id] + '" '
       + (time ? 'type="time"' : 'type="number" step="any" inputmode="decimal"')
@@ -187,7 +188,7 @@
       + '<td><button type="button" aria-label="' + name + 'をリセット">リセット</button></td>';
 
     // 続きの式：予定数の残り数 × サイクル ÷ 3600 → ラベルの終わる時間 に足して予定完成時刻
-    // さらに切り替え時間を足し、朝の時刻から引いた残り × 3600 ÷ サイクル → サイクル数（端数切り捨て）
+    // さらに切り替え時間を足し、朝の時刻から引いた残り × 3600 ÷ サイクル → サイクル数（端数切り捨て）× 切り替え後の取り数
     var next = document.createElement('tr');
     next.className = 'next';
     next.innerHTML = '<td colspan="3"><div class="cell"><span class="cap">予定数の残り数</span>' + field(name,'p') + '</div></td>'
@@ -198,7 +199,8 @@
       + '<td class="g" colspan="2"><div class="cap">切り替え時間</div><div class="cell">' + field(name,'sh','＋','時間') + field(name,'sm','','分') + '</div></td>'
       + '<td><div class="cap">&nbsp;</div>' + answer('pn','') + '<div class="real" data-out="pnreal"></div></td>'
       + '<td class="g" colspan="3"><div class="pair"><div><div class="cap"><span data-out="pto"></span>までの時刻</div>' + answer('prest','') + '</div>'
-      + '<div><div class="cap">サイクル数</div><div class="cell"><span class="op">× 3600<br>÷ <span data-out="pe2"></span></span>' + answer('pcyc','main') + '</div></div></div></td>';
+      + '<div><div class="cap">サイクル数</div><div class="cell"><span class="op">× 3600<br>÷ <span data-out="pe2"></span></span>' + answer('pcyc','main') + '</div></div></div>'
+      + '<div class="cell last"><span class="op">× 取り数</span>' + field(name,'f2') + answer('pqty','main') + '</div></td>';
 
     function find(q){ return tr.querySelector(q) || next.querySelector(q); }
     function input(id){ return find('[data-id="' + id + '"]'); }
@@ -238,6 +240,7 @@
       out('pnreal').textContent = on ? toReal(pn) : '';
       out('prest').textContent  = on ? toClock(prest) : '–';
       out('prest').classList.toggle('over', on && prest < 0);
+      out('pqty').textContent   = on && num('f2') > 0 ? fmt(Math.trunc(prest * 60 / e + 1e-9) * num('f2')) + ' 個' : '–';
       out('pcyc').textContent   = on ? fmt(Math.trunc(prest * 60 / e + 1e-9)) : '–';
     }
     function fill(){

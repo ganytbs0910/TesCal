@@ -227,13 +227,18 @@
     </div>
 
     <div class="step" style="--c:var(--after-t)">
-      <h3><i class="c-change"></i>切り替えたあと、朝までに何サイクル？</h3>
+      <h3><i class="c-change"></i>切り替えたあと、朝までに何個作れる？</h3>
       <div class="line">
         <div class="f">切り替え時間<div><input data-id="sh" class="s"><small>時間</small><input data-id="sm" class="s"><small>分</small></div></div>
         <span class="o">＝</span>
         <div class="f"><span class="stack"><span data-out="pn"></span><em data-out="pnreal"></em></span></div>
         <div class="f"><p data-out="pto"></p><span data-out="prest"></span></div>
-        <div class="big">サイクル数<strong data-out="pcyc"></strong></div>
+      </div>
+      <div class="line">
+        <span class="o">× 3600 ÷&nbsp;<span data-out="pe2"></span>&nbsp;＝</span>
+        <div class="f">サイクル数<span data-out="pcyc" style="color:var(--c)"></span></div>
+        <span class="o">×</span><label class="f">切り替え後の取り数<input data-id="f2" class="s"></label><span class="o">＝</span>
+        <div class="big">切り替え後の個数<strong data-out="pqty"></strong></div>
       </div>
     </div>
 
@@ -272,11 +277,11 @@
 <script>
 (function(){
   var COUNT = 14, KEY = 'tescal-tabs';
-  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
-  var ZERO    = {b:'0', c:'0', d:'0', f:'0', e:'0', t:'15:00', tend:'08:00', h:'0', p:'0', sh:'0', sm:'0'};   // S2以降の初期値
-  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:''};
+  var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:'', f2:''};
+  var ZERO    = {b:'0', c:'0', d:'0', f:'0', e:'0', t:'15:00', tend:'08:00', h:'0', p:'0', sh:'0', sm:'0', f2:'0'};   // S2以降の初期値
+  var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:'', sh:'', sm:'', f2:''};
   var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間', p:'予定数の残り数',
-                 sh:'切り替え時間（時間）', sm:'切り替え時間（分）'};
+                 sh:'切り替え時間（時間）', sm:'切り替え時間（分）', f2:'切り替え後の取り数'};
   var IDS = Object.keys(INITIAL), data = {}, sel = 'S1', rows = {};
   function $(id){ return document.getElementById(id); }
   var detail = $('detail');
@@ -319,11 +324,12 @@
     var on = num('p') > 0 && e > 0;
     var pdur = Math.ceil(num('p') * e / 60 - 1e-9), pend = end + pdur;
     var pn = pend + Math.ceil(num('sh') * 60 + num('sm')), prest = en - pn;
+    var pcyc = e ? Math.trunc(prest * 60 / e + 1e-9) : 0;   // 端数切り捨て
     return {
       e:e, st:st, en:en, dur:dur, end:end, rest:en - end, on:on, pdur:pdur, pend:pend, pn:pn, prest:prest,
       qty:e ? (en * 60 - st * 60 - sec) / e * f : 0,
       hqty:e ? num('h') * 3600 / e * f : 0,
-      pcyc:e ? Math.trunc(prest * 60 / e + 1e-9) : 0   // 端数切り捨て
+      pcyc:pcyc, f2:num('f2'), pqty:pcyc * num('f2')
     };
   }
 
@@ -343,7 +349,7 @@
     put('qty', fmt(r.qty) + ' 個', false, r.qty < 0);
     put('hqty', fmt(r.hqty) + ' 個');
     ['dur','clock','rest','qty','hqty'].forEach(function(id){ out(id).classList.toggle('off', idle); });
-    out('pe').textContent = r.e;
+    out('pe').textContent = out('pe2').textContent = r.e;
     put('pdur', toClock(r.pdur), off);
     put('pend', toClock(r.pend), off);
     out('preal').textContent = off ? '' : toReal(r.pend);
@@ -352,6 +358,7 @@
     out('pto').textContent = '朝' + (+hm[0] || 0) + (+hm[1] ? ':' + hm[1] : '時') + 'までの時刻';
     put('prest', toClock(r.prest), off, r.prest < 0);
     put('pcyc', fmt(r.pcyc), off, r.prest < 0);
+    put('pqty', fmt(r.pqty) + ' 個', off || !(r.f2 > 0), r.prest < 0);
   }
 
   // ---- 左：全台のタイムライン ----
@@ -388,7 +395,7 @@
         if(r.on){
           seg('plan', r.end, r.pend, toClock(r.pdur));
           seg('change', r.pend, r.pn, '');
-          seg('after', r.pn, r.en, fmt(r.pcyc) + ' 回');
+          seg('after', r.pn, r.en, r.f2 > 0 ? fmt(r.pqty) + ' 個' : fmt(r.pcyc) + ' 回');
         } else seg('next', r.end, r.en, fmt(r.qty) + ' 個');
         bar += '<span class="mark" style="left:' + x(r.en) + '%"></span>';
         if(hasNow) bar += '<span class="nowline" style="left:' + x(now) + '%"></span>';

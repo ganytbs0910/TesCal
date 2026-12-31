@@ -465,7 +465,7 @@
   var KEY = 'tescal-material', state = {src:'n', value:'200', rule:{per:'5', raw:'1680'}};
   // ダンボール1つあたりの枚数で決まる材料。[id, 名前, 初期の枚数]　増やすときはここに足す
   var ITEMS = [
-    ['case','箱','1'], ['div','仕切り','2'],
+    ['case','箱','1'],
     ['bottom','仕切り(底)',''], ['vert','仕切り(縦)',''], ['top','仕切り(上)',''],
     ['bag','専用袋',''], ['mirror','ミラーマット',''], ['pef','ペフ','']
   ];
@@ -474,8 +474,11 @@
   ITEMS.forEach(function(it){ state.rule[it[0]] = it[2]; });
   try{
     var saved = JSON.parse(localStorage.getItem(KEY));
-    if(saved && OUT.indexOf(saved.src) >= 0)
-      state = {src:saved.src, value:saved.value, rule:Object.assign(state.rule, saved.rule)};
+    if(saved){
+      Object.assign(state.rule, saved.rule);
+      // 最後に入力した欄が今はもう無い材料なら、製品の初期値から始める
+      if(OUT.indexOf(saved.src) >= 0){ state.src = saved.src; state.value = saved.value; }
+    }
   }catch(err){}
 
   function $(id){ return document.getElementById(id); }

@@ -86,6 +86,7 @@
   .rule label{display:flex;align-items:center;gap:5px}
   .rule input{height:32px;font-size:15px;background:var(--card)}
   .matnote{font-size:12.5px;color:var(--accent);margin-top:8px}
+  .items{display:contents}
   .matnote:empty{display:none}
   @media (max-width:700px){
     body{height:auto}
@@ -102,17 +103,13 @@
     <span class="eq">＝</span>
     <label>ダンボール<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-box"><span class="op">個</span></span></label>
     <span class="eq">＝</span>
-    <label>箱<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-case"><span class="op">枚</span></span></label>
-    <span class="eq">＝</span>
-    <label>仕切り<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-div"><span class="op">枚</span></span></label>
-    <span class="eq">＝</span>
+    <span class="items" id="m-items"></span>
     <label>原料<span class="cell"><input type="number" min="0" step="any" inputmode="decimal" id="m-raw" class="w"><span class="op">g</span></span></label>
   </div>
   <div class="rule">
     <span>ダンボール1つあたり：</span>
     <label>製品<input type="number" min="0" step="any" inputmode="decimal" id="r-per" class="s">個</label>
-    <label>箱<input type="number" min="0" step="any" inputmode="decimal" id="r-case" class="s">枚</label>
-    <label>仕切り<input type="number" min="0" step="any" inputmode="decimal" id="r-div" class="s">枚</label>
+    <span class="items" id="r-items"></span>
     <span>製品1個あたり：</span>
     <label>原料<input type="number" min="0" step="any" inputmode="decimal" id="r-raw">g</label>
   </div>
@@ -275,8 +272,16 @@
 
 // ---- 材料の計算：最後に入力した欄を基準に、残りを計算する ----
 (function(){
-  var KEY = 'tescal-material', OUT = ['n','box','case','div','raw'], RULE = ['per','case','div','raw'];
-  var state = {src:'n', value:'200', rule:{per:'5', case:'1', div:'2', raw:'1680'}};
+  var KEY = 'tescal-material', state = {src:'n', value:'200', rule:{per:'5', raw:'1680'}};
+  // ダンボール1つあたりの枚数で決まる材料。[id, 名前, 初期の枚数]　増やすときはここに足す
+  var ITEMS = [
+    ['case','箱','1'], ['div','仕切り','2'],
+    ['bottom','仕切り(底)',''], ['vert','仕切り(縦)',''], ['top','仕切り(上)',''],
+    ['bag','専用袋',''], ['mirror','ミラーマット',''], ['pef','ペフ','']
+  ];
+  var IDS = ITEMS.map(function(it){ return it[0]; });
+  var OUT = ['n','box'].concat(IDS, 'raw'), RULE = ['per'].concat(IDS, 'raw');
+  ITEMS.forEach(function(it){ state.rule[it[0]] = it[2]; });
   try{
     var saved = JSON.parse(localStorage.getItem(KEY));
     if(saved && OUT.indexOf(saved.src) >= 0)
@@ -284,6 +289,13 @@
   }catch(err){}
 
   function $(id){ return document.getElementById(id); }
+  var NUM = '<input type="number" min="0" step="any" inputmode="decimal" placeholder="–" ';
+  $('m-items').innerHTML = ITEMS.map(function(it){
+    return '<label>' + it[1] + '<span class="cell">' + NUM + 'id="m-' + it[0] + '"><span class="op">枚</span></span></label><span class="eq">＝</span>';
+  }).join('');
+  $('r-items').innerHTML = ITEMS.map(function(it){
+    return '<label>' + it[1] + NUM + 'id="r-' + it[0] + '" class="s">枚</label>';
+  }).join('');
   function pos(v){ v = parseFloat(v); return isFinite(v) && v > 0 ? v : 0; }
   function floor(x){ return Math.floor(x + 1e-9); }
   function ceil(x){ return Math.ceil(x - 1e-9); }
@@ -292,29 +304,30 @@
 
   function calc(){
     var R = state.rule, v = pos(state.value), src = state.src, note = [];
-    var per = pos(R.per), pc = pos(R.case), pd = pos(R.div);
+    var per = pos(R.per), each = IDS.indexOf(src) >= 0 ? pos(R[src]) : 1;   // each: ダンボール1つあたりの枚数
     var one = pos(R.raw);   // 製品1個の原料(g)
-    var need = {n:per, box:per, case:pc && per, div:pd && per, raw:one && per}[src];
+    var need = per && each && (src !== 'raw' || one);
     var n = 0, box = 0;
 
     if(!need) note.push('「あたり」の数字を入れると計算できます');
     else {
       if(src === 'n')        n = ceil(v);
       else if(src === 'raw') n = floor(v / one);
-      else                   n = floor(src === 'box' ? v : v / (src === 'case' ? pc : pd)) * per;
+      else                   n = floor(v / each) * per;
       box = ceil(n / per);
     }
-    var res = {n:n, box:box, case:box * pc, div:box * pd, raw:n * one};
+    var res = {n:n, box:box, raw:n * one};
+    IDS.forEach(function(id){ res[id] = pos(R[id]) ? box * pos(R[id]) : ''; });   // 枚数が未入力の材料は空欄
 
     if(need && src !== 'n'){
-      var left = tidy(v - res[src]), unit = {box:'個', case:'枚', div:'枚', raw:'g'}[src];
+      var left = tidy(v - res[src]), unit = {box:'個', raw:'g'}[src] || '枚';
       if(v && !n) note.push(src === 'raw' ? '製品1個分（' + show(one) + ' g）に足りません' : 'ダンボール1つ分に足りません');
       else if(left > 0) note.push('余り ' + show(left) + ' ' + unit);
     }
     if(box && n < box * per) note.push('最後のダンボールは ' + show(n - (box - 1) * per) + ' 個入り');
 
     OUT.forEach(function(id){
-      if(id !== src) $('m-' + id).value = tidy(res[id]);
+      if(id !== src) $('m-' + id).value = res[id] === '' ? '' : tidy(res[id]);
       $('m-' + id).classList.toggle('src', id === src);
     });
     $('m-note').textContent = note.join('　／　');

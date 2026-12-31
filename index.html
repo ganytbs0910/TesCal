@@ -146,7 +146,7 @@
       + '<td class="g"><div class="cap">ラベルの<br>終わる時間</div><div class="cell"><span class="ref" data-out="pclock"></span><span class="op">＋</span></div></td>'
       + '<td><div class="cap">予定完成時刻</div>' + answer('pend','main') + '<div class="real" data-out="preal"></div></td>'
       + '<td class="g" colspan="2"><div class="cap">切り替え時間</div><div class="cell">' + field(name,'sh','＋','時間') + field(name,'sm','','分') + '</div></td>'
-      + '<td><div class="cap">&nbsp;</div>' + answer('pn','') + '</td>'
+      + '<td><div class="cap">&nbsp;</div>' + answer('pn','') + '<div class="real" data-out="pnreal"></div></td>'
       + '<td class="g" colspan="3"><div class="pair"><div><div class="cap"><span data-out="pto"></span>までの時刻</div>' + answer('prest','') + '</div>'
       + '<div><div class="cap">サイクル数</div><div class="cell"><span class="op">× 3600<br>÷ <span data-out="pe2"></span></span>' + answer('pcyc','main') + '</div></div></div></td>';
 
@@ -185,6 +185,7 @@
       var hm = data[name].tend.split(':');
       out('pto').textContent    = '朝' + (+hm[0] || 0) + (+hm[1] ? ':' + hm[1] : '時');
       out('pn').textContent     = on ? toClock(pn) : '–';
+      out('pnreal').textContent = on ? toReal(pn) : '';
       out('prest').textContent  = on ? toClock(prest) : '–';
       out('prest').classList.toggle('over', on && prest < 0);
       out('pcyc').textContent   = on ? fmt(Math.trunc(prest * 60 / e + 1e-9)) : '–';

@@ -83,6 +83,7 @@
 (function(){
   var COUNT = 14, KEY = 'tescal-tabs';
   var INITIAL = {b:'359', c:'220', d:'6', f:'2', e:'49.64', t:'15:00', tend:'08:00', h:'8', p:''};
+  var ZERO    = {b:'0', c:'0', d:'0', f:'0', e:'0', t:'15:00', tend:'08:00', h:'0', p:'0'};   // S2以降の初期値
   var RESET   = {b:'0', c:'0', d:'1', f:'1', e:'0', t:'15:00', tend:'08:00', h:'8', p:''};
   var LABEL   = {b:'現場の数', c:'消費量', d:'入数', f:'取り数', e:'サイクル（秒）', t:'見た時間', tend:'朝の時刻', h:'時間', p:'予定数の残り数'};
   var IDS = Object.keys(INITIAL), data = {};
@@ -195,7 +196,10 @@
   var saved = {};
   try{ saved = (JSON.parse(localStorage.getItem(KEY)) || {}).data || {}; }catch(err){}
   for(var i = 1; i <= COUNT; i++){
-    data['S' + i] = Object.assign({}, INITIAL, saved['S' + i]);
+    var old = saved['S' + i];
+    // S2以降で以前の初期値のまま保存されている行は、未入力として0から始める
+    if(i > 1 && old && IDS.every(function(id){ return (old[id] || '') === INITIAL[id]; })) old = null;
+    data['S' + i] = Object.assign({}, i === 1 ? INITIAL : ZERO, old);
     addRow('S' + i);
   }
 })();
